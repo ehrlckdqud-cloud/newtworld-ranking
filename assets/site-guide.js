@@ -118,7 +118,7 @@
       '<p>뉴트젬은 뉴트월드 메인방의 랭킹 점수를 바탕으로 적립되는 <strong class="nw-guide-mint">전용 게임·이벤트 포인트</strong>입니다. <strong class="nw-guide-mint">랭킹 점수 1점 = 뉴트젬 1개</strong>입니다.</p>',
       '<div class="nw-guide-score"><div><span class="nw-guide-score-label">💬 일정 길이 이상<br>채팅 1회</span><strong>+1젬</strong></div><div><span class="nw-guide-score-label">🖼️ 사진 1회</span><strong>+5젬</strong></div><div><span class="nw-guide-score-label">🎬 영상 1회</span><strong>+10젬</strong></div><div><span class="nw-guide-score-label">📝 소개 1회</span><strong>+500젬</strong></div></div>',
       '<div class="nw-guide-note"><strong class="nw-guide-mint">🕙 매일 밤 10시 전후 업데이트</strong><br>메인방의 채팅·사진·영상·소개 활동 점수와 이를 반영한 뉴트젬은 <strong>매일 밤 10시 전후(한국시간)</strong>에 갱신됩니다. 활동 직후에는 점수와 뉴트젬이 바로 표시되지 않을 수 있으니, 다음 집계 후 내페이지에서 확인해 주세요.</div>',
-      '<p>뉴트젬은 생존추첨, 생존연못, 우주탈출, 온라인 협동전 및 혼자하기 고전게임 등에 사용됩니다. 게임별 요금은 다르며 시작 전 차감 안내를 확인할 수 있습니다.</p>',
+      '<p>생존추첨 6종은 회원식별 후 모두 무료로 이용할 수 있습니다. 온라인 협동전과 혼자하기 고전게임의 뉴트젬 이용 조건은 각 게임에서 확인해 주세요.</p>',
       '<p>보유량과 사용내역은 <strong>내페이지</strong>에서 확인하세요. 뉴트젬이 부족하거나 문의가 필요하다면 <a class="nw-guide-mint" href="'+OWNER_CHAT+'" target="_blank" rel="noopener noreferrer">방장에게 개인문의</a>를 남겨 주세요.</p></section>',
       '<section class="nw-guide-section"><h3>🕹️ 뉴트월드에서 즐길 수 있는 것</h3><ul><li><strong>온라인 협동전:</strong> 다른 회원과 다양한 고전게임 및 온라인게임을 함께 플레이</li><li><strong>혼자하기:</strong> 다양한 추억의 고전게임을 혼자 플레이</li><li><strong>생존추첨 및 이벤트게임:</strong> 다양한 추첨과 이벤트 참여</li><li><strong>활동왕 랭킹:</strong> 메인방 활동 점수·등급·뉴트젬 확인</li></ul>',
       '<p>월간 랭킹 점수는 매월 1일 초기화되지만, 누적 점수는 유지됩니다. 메인방 퇴장 시 회원정보는 삭제되고 재입장하면 신규 회원으로 처리됩니다.</p></section>',

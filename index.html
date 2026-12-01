@@ -2165,7 +2165,7 @@ body.nw-photo-zoom-open{overflow:hidden}.nw-photo-lightbox[hidden]{display:none!
 <div class="nw-event-heading"><h2 id="nwEventTitle">🎁 월간 추첨이벤트</h2><div id="nwEventCountdown" class="nw-event-countdown" role="timer" aria-live="off" hidden><time id="nwEventDate"></time><span class="nw-event-countdown-value"><span id="nwEventDays" class="nw-event-countdown-day"></span><span id="nwEventClock" class="nw-event-countdown-clock"></span></span></div></div><p class="event-intro">이번 달 이벤트 상품을 책처럼 넘겨보세요!</p>
 <div id="nwEventStage" class="event-stage" aria-label="좌우 방향키나 스와이프로 사진 넘기기"><div id="nwEventPages" class="event-pages"><div class="event-empty">이벤트 소식을 불러오는 중…</div></div></div>
 <div class="event-controls"><button type="button" id="nwEventPrev" aria-label="이전 페이지" disabled>◀</button><span id="nwEventCount" class="event-count" aria-live="polite">준비 중</span><button type="button" id="nwEventNext" aria-label="다음 페이지" disabled>▶</button><button type="button" id="nwEventAuto" hidden>⏸ 자동 넘김 정지</button></div>
-<div id="nwEventAutoNote" class="event-auto-note"></div><a id="nwDrawOpen" class="nw-draw-open" href="#draw"><span><b>🎲 뉴트월드 생존 추첨</b><small>생존핀볼 · 우주대탈출 · 생존연못 중 선택하세요.</small></span><span aria-hidden="true">↗</span></a>
+<div id="nwEventAutoNote" class="event-auto-note"></div><a id="nwDrawOpen" class="nw-draw-open" href="#draw"><span><b>🎲 뉴트월드 생존 추첨</b><small>회원식별 후 여섯 가지 추첨게임을 무료로 즐겨보세요.</small></span><span aria-hidden="true">↗</span></a>
 <a id="nwOnlineGameOpen" class="nw-draw-open" href="coop/index.html?release=99" onclick="this.href='coop/index.html?release=99&amp;entry='+Date.now()" target="_blank" rel="noopener">🎮 뉴트월드 고전게임 &amp; 온라인게임</a></section><div class="primary-rooms">
 <a class="room-card" href="https://open.kakao.com/o/gHSfUKXh" rel="noopener noreferrer" target="_blank">
 <img loading="lazy" decoding="async" fetchpriority="low" alt="뉴트월드 메인방" src="assets/home-media/image-6ce4bc15b30500a6-v241.webp"/>
@@ -2931,19 +2931,19 @@ document.getElementById('nwMusicAppInstall').addEventListener('click',function(e
     if(!race){
       race=document.createElement('a');
       race.href='draw/wild-run.html';race.className='picker-card';race.dataset.wildRun='91';
-      race.innerHTML='<span class="picker-art nw-game-photo picker-banner-photo" aria-hidden="true"><img src="assets/draw-wild-race-moss.webp" width="1050" height="441" alt=""></span><span class="picker-copy"><small>생존 추첨</small><b>양서파충류 달리기 대회<br class="race-title-break">(개발 중)</b><p>먹이를 먹고 장애물을 피해 결승선까지 달려요.</p><em>회원식별 후 비밀번호로 입장 ↗</em></span>';
+      race.innerHTML='<span class="picker-art nw-game-photo picker-banner-photo" aria-hidden="true"><img src="assets/draw-wild-race-moss.webp" width="1050" height="441" alt=""></span><span class="picker-copy"><small>생존 추첨</small><b>양서파충류 달리기 대회</b><p>먹이를 먹고 장애물을 피해 결승선까지 달려요.</p><em>회원식별 후 입장 ↗</em></span>';
       dialog.querySelector('.picker-grid').append(race);
     }
     if(!dialog.querySelector('[data-pet-race]')){
       const pets=document.createElement('a');
       pets.href='draw/pet-race.html';pets.className='picker-card';pets.dataset.petRace='1';
-      pets.innerHTML='<span class="picker-art nw-game-photo picker-banner-photo" aria-hidden="true"><img src="assets/draw-pet-race-snow.webp" width="1050" height="441" alt=""></span><span class="picker-copy"><small>생존 추첨</small><b>멍냥이 달리기 대회<br class="race-title-break">(개발 중)</b><p>먹이를 먹고 장애물을 피해 결승선까지 달려요.</p><em>회원식별 후 비밀번호로 입장 ↗</em></span>';
+      pets.innerHTML='<span class="picker-art nw-game-photo picker-banner-photo" aria-hidden="true"><img src="assets/draw-pet-race-snow.webp" width="1050" height="441" alt=""></span><span class="picker-copy"><small>생존 추첨</small><b>멍냥이 달리기 대회</b><p>먹이를 먹고 장애물을 피해 결승선까지 달려요.</p><em>회원식별 후 입장 ↗</em></span>';
       dialog.querySelector('.picker-grid').append(pets);
     }
     if(!dialog.querySelector('[data-zombie-defense]')){
       const defense=document.createElement('a');
       defense.href='draw/zombie-defense.html';defense.className='picker-card';defense.dataset.zombieDefense='1';
-      defense.innerHTML='<span class="picker-art nw-game-photo picker-banner-photo" aria-hidden="true"><img src="assets/draw-zombie-factory.webp" width="1050" height="450" alt=""></span><span class="picker-copy"><small>생존 추첨</small><b>좀비 디펜스<br class="race-title-break">(개발 중)</b><p>폐쇄 공장에 몰려오는 좀비를 막고 구조될 때까지 살아남으세요.</p><em>회원식별 후 비밀번호로 입장 ↗</em></span>';
+      defense.innerHTML='<span class="picker-art nw-game-photo picker-banner-photo" aria-hidden="true"><img src="assets/draw-zombie-factory.webp" width="1050" height="450" alt=""></span><span class="picker-copy"><small>생존 추첨</small><b>좀비 디펜스</b><p>폐쇄 공장에 몰려오는 좀비를 막고 구조될 때까지 살아남으세요.</p><em>회원식별 후 입장 ↗</em></span>';
       dialog.querySelector('.picker-grid').append(defense);
     }
     const ua=navigator.userAgent||'',mobile=/android|iphone|ipad|ipod|mobile/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1);dialog.querySelectorAll('a').forEach(link=>{link.target=mobile?'_self':'_blank';link.rel='noopener';});
@@ -3699,7 +3699,7 @@ window.NWConfigReady.then(function(){
 })();
 </script>
 <script src="assets/game-defaults-export.js?v=member-games-1"></script>
-<script src="assets/site-guide.js?v=20261112f" defer></script>
+<script src="assets/site-guide.js?v=free-draw" defer></script>
 </body></html>
 
 
