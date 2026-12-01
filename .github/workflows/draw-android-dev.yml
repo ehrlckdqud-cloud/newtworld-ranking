@@ -1,5 +1,9 @@
 name: Build draw development APK
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [android/standalone-preview]
+    paths: ['android/**', '.github/workflows/draw-android-dev.yml']
 permissions:
   contents: read
 jobs:
