@@ -2943,8 +2943,8 @@ document.getElementById('nwMusicAppInstall').addEventListener('click',function(e
     if(!dialog.querySelector('[data-zombie-defense]')){
       const defense=document.createElement('a');
       defense.href='draw/zombie-defense.html';defense.className='picker-card';defense.dataset.zombieDefense='1';
-      defense.innerHTML='<span class="picker-art nw-game-photo picker-banner-photo" aria-hidden="true"><img src="assets/draw-zombie-factory.webp" width="1050" height="450" alt=""></span><span class="picker-copy"><small>생존 추첨</small><b>좀비 디펜스</b><p>폐쇄 공장에 몰려오는 좀비를 막고 구조될 때까지 살아남으세요.</p><em>회원식별 후 입장 ↗</em></span>';
-      dialog.querySelector('.picker-grid').append(defense);
+      defense.innerHTML='<span class="picker-art nw-game-photo picker-banner-photo" aria-hidden="true"><img src="assets/draw-zombie-school-heroes.webp" width="1916" height="821" alt=""></span><span class="picker-copy"><small>생존 추첨</small><b>좀비 디펜스</b><p>폐쇄 공장에 몰려오는 좀비를 막고 구조될 때까지 살아남으세요.</p><em>회원식별 후 입장 ↗</em></span>';
+      dialog.querySelector('.picker-grid').prepend(defense);
     }
     const ua=navigator.userAgent||'',mobile=/android|iphone|ipad|ipod|mobile/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1);dialog.querySelectorAll('a').forEach(link=>{link.target=mobile?'_self':'_blank';link.rel='noopener';});
     if(!dialog.open)dialog.showModal();
