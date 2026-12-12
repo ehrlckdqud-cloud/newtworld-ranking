@@ -7,7 +7,7 @@ export function openPspArcade(game='mslug6'){
  if(!['mslug6','mslugxx'].includes(game))return;
  const launcher=origin+(game==='mslugxx'?'/pspxx/':'/psp6/');
  const session=new Headers(testHeaders());
- const fields={handoff:'1',
+ const fields={handoff:'1',expectedCost:String(window.nwArcadePrices[game]),
   memberToken:localStorage.getItem('nwProfileToken'),
   device:localStorage.getItem('nwProfileDevice'),
   session:session.get('x-nw-site-session'),connection:session.get('x-nw-site-connection')

@@ -3,7 +3,7 @@ import {prepareAwardSound,showAward} from './completion-award.mjs';
 import {neoRecord} from './solo-neo-record.mjs?v=boss1';
 import {pictureQuality,qualityBar} from './picture-quality.mjs';
 import {scale2x} from './scale2x.mjs';
-import {openPspArcade} from './psp-arcade.mjs?v=xx1';
+import {openPspArcade} from './psp-arcade.mjs?v=prices1';
 import {downloadGame} from './download-game.mjs?v=ms5';
 import {prepareCabinet} from './gunbird2-runtime.mjs?v=cabinetclear3';
 import {readSavedROM,saveROM} from './rom-cache.mjs';
@@ -15,10 +15,10 @@ import {selectMetalSlug,mountMetalSlug} from './mslug2.mjs?v=ms5';
 
 const api='https://newtworld-ms3-coop-5p.ehrlckdqud.chatgpt.site';
 const games=new Map([['mslug',{title:'메탈슬러그 1',ports:2}],['mslug2',{title:'메탈슬러그 2',ports:2}],['mslugx',{title:'메탈슬러그 X',ports:2}],['mslug3',{title:'메탈슬러그 3',ports:2}],['mslug4',{title:'메탈슬러그 4',ports:2}],['mslug5',{title:'메탈슬러그 5',ports:2}],['gunbird2',{title:'건버드 2',ports:2}],['puyopuyo2',{title:'뿌요뿌요 2',ports:2}]]);
-export function arcadePrice(){
+export function arcadePrice(game){
  const price=document.createElement('span'),icon=document.createElement('img');
  price.className='arcade-gem-price';icon.src='../assets/newt-gem.svg';icon.alt='뉴트젬';
- price.append(icon,'500');return price;
+ price.append(icon,window.nwArcadePrices[game].toLocaleString('ko-KR'));return price;
 }
 let active=false;
 export async function openLocalArcade(game='mslug3'){
@@ -29,9 +29,11 @@ export async function openLocalArcade(game='mslug3'){
  active=true;
  const launch=crypto.randomUUID(),keys=new Set(),dialog=document.createElement('dialog');
  dialog.className='arcade-local';
- dialog.innerHTML='<h2></h2><p data-status role="status"></p><p data-aine hidden></p><div class="arcade-screen" hidden><div class="arcade-boot" role="status"><img src="../assets/branding/newtworld-top-logo.png" alt="뉴트월드"><span>Loading...</span></div><canvas width="304" height="224" tabindex="0"></canvas></div><p data-help hidden></p><div data-coins hidden><label>추가할 크레딧 <input type="number" min="1" max="99" value="1"></label> <button type="button" data-add>코인 넣기</button></div><div class="dialog-actions"><button type="button" data-fullscreen hidden>전체화면</button><button type="button" data-close>취소</button><button type="button" class="primary" data-start disabled aria-label="500뉴트젬으로 게임 시작"></button></div>';
+ dialog.innerHTML='<h2></h2><p data-status role="status"></p><p data-aine hidden></p><div class="arcade-screen" hidden><div class="arcade-boot" role="status"><img src="../assets/branding/newtworld-top-logo.png" alt="뉴트월드"><span>Loading...</span></div><canvas width="304" height="224" tabindex="0"></canvas></div><p data-help hidden></p><div data-coins hidden><label>추가할 크레딧 <input type="number" min="1" max="99" value="1"></label> <button type="button" data-add>코인 넣기</button></div><div class="dialog-actions"><button type="button" data-fullscreen hidden>전체화면</button><button type="button" data-close>취소</button><button type="button" class="primary" data-start disabled></button></div>';
  const find=selector=>dialog.querySelector(selector),canvas=find('canvas'),status=find('[data-status]'),start=find('[data-start]'),close=find('[data-close]');
- start.append(arcadePrice());
+ const expectedCost=window.nwArcadePrices[game];
+ start.setAttribute('aria-label',expectedCost+'뉴트젬으로 게임 시작');
+ start.append(arcadePrice(game));
  if(game==='gunbird2'){
   const hint=find('[data-aine]');hint.hidden=false;
   hint.textContent="캐릭터 선택의 ? 에서 방향키를 뒤로 누르면 히든 캐릭 '아인'을 선택할 수 있습니다.";
@@ -195,9 +197,9 @@ export async function openLocalArcade(game='mslug3'){
   start.disabled=close.disabled=charging=true;status.textContent='입장 확인 중…';
   try{
    if(!cabinet){audio??=new AudioContext();await audio.resume();}
-   const response=await fetch(api+'/api/arcade-entry',{method:'POST',headers:{'content-type':'application/json',...testHeaders()},body:JSON.stringify({member,game,launch})});
+   const response=await fetch(api+'/api/arcade-entry',{method:'POST',headers:{'content-type':'application/json',...testHeaders()},body:JSON.stringify({member,game,launch,expectedCost})});
    const result=await response.json();
-   if(!response.ok||!result.ok||result.launch!==launch||result.game!==game||result.cost!==500)throw Error(result.error||'입장 결과를 확인하지 못했습니다.');
+   if(!response.ok||!result.ok||result.launch!==launch||result.game!==game||result.cost!==expectedCost)throw Error(result.error||'입장 결과를 확인하지 못했습니다.');
    if(disposed)return;
    running=true;start.hidden=true;fullscreen.hidden=false;close.textContent='게임 종료';status.textContent='입장 완료';
    dialog.classList.add('playing');find('.arcade-screen').hidden=find('[data-help]').hidden=false;
