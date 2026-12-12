@@ -25,7 +25,7 @@ import {createRoomActions} from './room-actions.mjs?v=82';
 import {startError,checkLaunch} from './start-flow.mjs?v=82';
 import {starLabel,showCompletionStar} from './rankings.mjs?v=soloranks1';
 import {readScores} from './native/score-reader.mjs?v=82';
-import {chooseCoinQuantity} from './coin-purchase.mjs?v=member-games-1';
+import {chooseCoinQuantity} from './coin-purchase.mjs?v=prices1';
 import {READY_REQUIRED,needsReady,showRoomNotice,roomError} from './room-feedback.mjs?v=84';
 import {MemberCoins} from './member-coins.mjs?v=82';
 import {lobbyAudio} from './lobby-audio.mjs?v=98';
@@ -397,10 +397,11 @@ async function buyCoin(){
  if(purchaseBusy||!session||viewer)return;if(!hasGame&&roster.find(p=>p.slot===session.slot)?.ready){note('준비 취소 후 코인을 구매해주세요.');return;}purchaseBusy=true;$('coin').disabled=true;bits=0;
  const owner=session,key='nwCoopCoin:'+session.room+':'+session.slot;
  try{let saved=sessionStorage.getItem(key),pending;try{pending=saved?JSON.parse(saved):null;}catch{pending=saved?{id:saved,quantity:1}:null;}
-  if(!pending){const quantity=await chooseCoinQuantity({getBalance:async()=>{const r=await post('/api/gems',{member:{token:localStorage.getItem('nwProfileToken'),device:localStorage.getItem('nwProfileDevice')}});return r.balance;}});if(session===owner&&playing&&!away)$('gameSurface').focus({preventScroll:true});if(!quantity)return;pending={id:crypto.randomUUID(),quantity};sessionStorage.setItem(key,JSON.stringify(pending));}
+  if(!pending){const unitPrice=window.nwArcadePrices.coopCoin;
+  const quantity=await chooseCoinQuantity({unitPrice,getBalance:async()=>{const r=await post('/api/gems',{member:{token:localStorage.getItem('nwProfileToken'),device:localStorage.getItem('nwProfileDevice')}});return r.balance;}});if(session===owner&&playing&&!away)$('gameSurface').focus({preventScroll:true});if(!quantity)return;pending={id:crypto.randomUUID(),quantity,unitPrice};sessionStorage.setItem(key,JSON.stringify(pending));}
   const {id,quantity}=pending;coins.pendingQuantity=quantity;
   coins.pending=true;paintCredits();note('코인 구매 확인 중…');
-  const r=await post(`/api/rooms/${session.room}/coin`,{requestId:id,quantity,member:{token:localStorage.getItem('nwProfileToken'),device:localStorage.getItem('nwProfileDevice')}});
+  const r=await post(`/api/rooms/${session.room}/coin`,{requestId:id,quantity,unitPrice:pending.unitPrice??200,member:{token:localStorage.getItem('nwProfileToken'),device:localStorage.getItem('nwProfileDevice')}});
   sessionStorage.removeItem(key);coins.pending=false;updateCoins({balance:r.credits,revision:r.revision});chime();render();window.dispatchEvent(new Event('nw-wallet-updated'));note(`코인 구매 완료 · 보유 ${r.credits}개`);
  }catch(e){if(e.retryable===false)sessionStorage.removeItem(key);note(e.message+' · 응답 지연 시 코인 구매를 다시 누르면 같은 요청을 확인합니다.');}
  finally{purchaseBusy=false;coins.pending=false;paintCredits();render();}

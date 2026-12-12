@@ -1,5 +1,5 @@
 import {attachGamePreview,hideGamePreview} from './game-preview.mjs?v=xx1';
-import {openLocalArcade,arcadePrice} from './local-arcade.mjs?v=solo-core-1';
+import {openLocalArcade,arcadePrice} from './local-arcade.mjs?v=prices1';
 import {roomError} from './room-feedback.mjs?v=99';
 import {lobbyAudio} from './lobby-audio.mjs?v=98';
 import {testHeaders} from './test-access.mjs?v=98';
@@ -17,7 +17,7 @@ function render(){hideGamePreview();const list=$('roomList');list.replaceChildre
    const [name,art]=titles[id],button=document.createElement('button'),logo=document.createElement('img');
    button.dataset.game=id;button.className='room-card arcade-game-card';button.type='button';
    if(art){logo.src=art;logo.alt='';logo.className='arcade-card-logo';}
-   const detail=text('span',['mslug6','mslugxx'].includes(id)?'PSP판 · 1인 · ':'한 PC에서 1~2인 · ');detail.append(arcadePrice());
+   const detail=text('span',['mslug6','mslugxx'].includes(id)?'PSP판 · 1인 · ':'한 PC에서 1~2인 · ');detail.append(arcadePrice(id));
    if(art)button.append(logo);button.append(text('b',name),detail);
    attachGamePreview(button,id,name);
    button.onclick=()=>{hideGamePreview();openLocalArcade(id);};list.append(button);
