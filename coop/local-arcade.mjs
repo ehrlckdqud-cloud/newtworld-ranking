@@ -265,6 +265,6 @@ export async function openLocalArcade(game='mslug3'){
    find('h2').textContent='메탈슬러그 2 · 최종 보스 직전';
   }
   }
-  status.replaceChildren('이번 실행의 입장료는 ',arcadePrice(),'입니다. 게임을 종료한 뒤 다시 실행하면 새 입장료가 적용됩니다.');start.disabled=false;
+  status.replaceChildren('이번 실행의 입장료는 ',arcadePrice(game),'입니다. 게임을 종료한 뒤 다시 실행하면 새 입장료가 적용됩니다.');start.disabled=false;
  }catch(e){if(!disposed){screen.hidden=true;status.textContent=e.message;}}
 }
