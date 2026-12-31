@@ -259,7 +259,7 @@ button.gem-line{width:100%;color:var(--text);font-family:inherit;text-align:left
     </button>
     <section class="grid5">
       <div class="card stat"><div class="k">월간 · 누적 순위</div><div class="v" id="rank">-</div><div class="s" id="rankCaption">월간 활동왕 순위</div><div class="s" style="margin-top:8px">누적 <b id="lifetimeRank">—</b></div></div>
-      <div class="card stat"><div class="k">이번 달 점수</div><div class="v" id="seasonScore">-</div><div class="s">시즌 점수</div></div>
+      <div class="card stat"><div class="k" id="seasonLabel">이번 달 점수</div><div class="v" id="seasonScore">-</div><div class="s" id="seasonNote">시즌 점수</div></div>
       <div class="card stat"><div class="k">누적 점수</div><div class="v" id="lifetimeScore">-</div><div class="s">영구 누적</div></div>
       <div class="card stat"><div class="k">출석 횟수</div><div class="v" id="attendance">-</div><div class="s">선택 월 기준</div></div>
       <div class="card stat"><div class="k">오운완 횟수</div><div class="v" id="workout">-</div><div class="s">이번 달</div></div>
@@ -501,7 +501,10 @@ window.NWConfigReady.then(()=>{
     $('rankCaption').textContent='월간 활동왕 순위';
     $('lifetimeRank').textContent=p.lifetimeRank>0?p.lifetimeRank+'위':'—';
   }
-  function renderProfile(p,cached=false){const level=window.NWGrades.levels[window.NWGrades.index(p.lifetimeScore)];p={...p,grade:level?level.name:'미획득',nextGrade:window.NWGrades.next(p.lifetimeScore)};ownProfile=p;$('nwGemBalance').textContent=Number.isFinite(p.gemBalance)?fmt(p.gemBalance):'—';avatarImmediate(p,cached);show('profileView');$('memberId').textContent=p.memberId;renderProfileIdentity(p);$('firstJoin').textContent=p.firstJoin||'-';$('seasonScore').textContent=fmt(p.seasonScore)+'점';$('lifetimeScore').textContent=fmt(p.lifetimeScore)+'점';$('attendance').textContent=fmt(p.attendanceCount)+'회';$('workout').textContent=p.workoutCount==null?'불러오는 중…':fmt(p.workoutCount)+'회';$('grade').textContent=p.grade||'미획득';const badge=$('gradeBadge'),src=GRADE_IMG[p.grade]||'';if(src){badge.src=src;badge.style.display='block';badge.alt=(p.grade||'')+' 등급 배지';}else{badge.removeAttribute('src');badge.style.display='none';}const ng=p.nextGrade||{};$('gradeBar').style.width=(ng.progress||0)+'%';$('nextGradeText').textContent=ng.remaining>0?'다음 '+ng.name+'까지 '+fmt(ng.remaining)+'점 남았습니다.':'최고 등급 달성';$('nextRemain').textContent=ng.remaining>0?fmt(ng.remaining)+'점':'달성';$('goalGrade').style.width=(ng.progress||0)+'%';$('goalAttendance').textContent=p.attendanceCount+'/20회';$('goalAttendanceBar').style.width=Math.min(100,p.attendanceCount/20*100)+'%';if(p.workoutCount!=null){$('goalWorkout').textContent=p.workoutCount+'/10회';$('goalWorkoutBar').style.width=Math.min(100,p.workoutCount/10*100)+'%';}renderActivity(p);renderHistory(p.rankHistory||[]);renderRecent(p);if(!cached){loadEditableProfile(p.memberProfile||null);}}
+  function renderProfile(p,cached=false){const level=window.NWGrades.levels[window.NWGrades.index(p.lifetimeScore)];p={...p,grade:level?level.name:'미획득',nextGrade:window.NWGrades.next(p.lifetimeScore)};ownProfile=p;$('nwGemBalance').textContent=Number.isFinite(p.gemBalance)?fmt(p.gemBalance):'—';avatarImmediate(p,cached);show('profileView');$('memberId').textContent=p.memberId;renderProfileIdentity(p);$('firstJoin').textContent=p.firstJoin||'-';$('seasonScore').textContent=fmt(p.seasonScore)+'점';
+    $('seasonLabel').textContent=p.eventPeriod?'이벤트 합산 점수':'이번 달 점수';
+    $('seasonNote').textContent=p.eventPeriod?p.eventPeriod.replace('~',' ~ ')+' · 이월 '+fmt(p.eventCarry)+'점 포함':'시즌 점수';
+    $('lifetimeScore').textContent=fmt(p.lifetimeScore)+'점';$('attendance').textContent=fmt(p.attendanceCount)+'회';$('workout').textContent=p.workoutCount==null?'불러오는 중…':fmt(p.workoutCount)+'회';$('grade').textContent=p.grade||'미획득';const badge=$('gradeBadge'),src=GRADE_IMG[p.grade]||'';if(src){badge.src=src;badge.style.display='block';badge.alt=(p.grade||'')+' 등급 배지';}else{badge.removeAttribute('src');badge.style.display='none';}const ng=p.nextGrade||{};$('gradeBar').style.width=(ng.progress||0)+'%';$('nextGradeText').textContent=ng.remaining>0?'다음 '+ng.name+'까지 '+fmt(ng.remaining)+'점 남았습니다.':'최고 등급 달성';$('nextRemain').textContent=ng.remaining>0?fmt(ng.remaining)+'점':'달성';$('goalGrade').style.width=(ng.progress||0)+'%';$('goalAttendance').textContent=p.attendanceCount+'/20회';$('goalAttendanceBar').style.width=Math.min(100,p.attendanceCount/20*100)+'%';if(p.workoutCount!=null){$('goalWorkout').textContent=p.workoutCount+'/10회';$('goalWorkoutBar').style.width=Math.min(100,p.workoutCount/10*100)+'%';}renderActivity(p);renderHistory(p.rankHistory||[]);renderRecent(p);if(!cached){loadEditableProfile(p.memberProfile||null);}}
 
   // Stable, rule-based Korean member insight. Never claim inferred member
   // personality, unrecorded growth, or activity that is absent from the data.
@@ -571,7 +574,7 @@ window.NWConfigReady.then(()=>{
     const stops=[];
     pts.forEach(x=>{const end=offset+x[1]/denom*100;stops.push(x[2]+' '+offset+'% '+end+'%');offset=end;});
     $('donut').style.background=sum?'conic-gradient('+stops.join(',')+')':'#263c49';
-    $('donutTotal').textContent=fmt(p.seasonScore)+'점';
+    $('donutTotal').textContent=fmt(p.eventPeriod?sum:p.seasonScore)+'점';
     $('legend').innerHTML=pts.map(x=>'<span><i style="color:'+x[2]+'">● '+x[0]+'</i><b>'+Math.round(x[1]/denom*100)+'% ('+fmt(x[1])+'점)</b></span>').join('');
     const info=activityInsightText(p);
     $('activityInsightHeadline').textContent=info.headline;
@@ -850,7 +853,7 @@ window.NWConfigReady.then(()=>{
     }
     arr.sort((a,b)=>b.at-a.at||a.key.localeCompare(b.key));
     const summary=$('recentActivitySummary');
-    const season=Number(p?.seasonScore);
+    const season=Number(p?.seasonScore)-Number(p?.eventCarry||0);
     // Earned wallet credit already includes attendance. Adding a separate
     // attendance row here would credit the same 50 points again.
     const latestTotalText=activityWalletState==='loading'?'불러오는 중':
