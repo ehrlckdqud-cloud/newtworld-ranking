@@ -227,12 +227,12 @@ button.gem-line{width:100%;color:var(--text);font-family:inherit;text-align:left
     <div class="field"><label>현재 닉네임</label><input id="nickname" list="memberList" autocomplete="off" placeholder="예: 김규민"><datalist id="memberList"></datalist></div>
     <button class="btn primary" id="startBtn">인증코드 발급</button>
     <div class="hint">동명이인이 실제로 존재하면 자동 신청을 막고 관리자 확인으로 전환합니다. 닉네임만 같다고 자동 승인되지 않습니다.</div>
-    <div id="authStatus" class="status hidden"></div>
+    <div id="authStatus" class="status hidden" role="status" aria-live="polite" aria-atomic="true" style="white-space:pre-line;overflow-wrap:anywhere;line-height:1.6"></div>
   </section>
 
   <section id="pendingView" class="card auth hidden">
     <h2>인증 진행 중</h2>
-    <div class="codebox"><div class="hint">오픈채팅방에 아래 문구를 정확히 입력</div><div class="code" id="codeText">-</div><button type="button" class="btn" id="copyAuthBtn" style="margin-top:10px;padding:7px 11px;font-size:12px;border-radius:9px" disabled>📋 문구복사</button><div id="copyAuthStatus" class="hint" role="status" aria-live="polite" style="margin-top:6px"></div><div class="hint" style="margin-top:8px">형식: <b>인증 NW-XXXXXX</b></div></div>
+    <div class="codebox" id="authCodeBox"><div class="hint">오픈채팅방에 아래 문구를 정확히 입력</div><div class="code" id="codeText">-</div><button type="button" class="btn" id="copyAuthBtn" style="margin-top:10px;padding:7px 11px;font-size:12px;border-radius:9px" disabled>📋 문구복사</button><div id="copyAuthStatus" class="hint" role="status" aria-live="polite" style="margin-top:6px"></div><div class="hint" style="margin-top:8px">형식: <b>인증 NW-XXXXXX</b></div></div>
     <p id="pendingText">다음 카카오톡 대화내보내기 집계에서 코드가 확인되면 관리자 승인 대기 상태가 됩니다.</p>
     <p class="hint">승인까지 시간이 걸릴 수 있습니다. 재신청 없이 기존 코드로 기다려주세요.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="checkBtn">인증 상태 확인</button><button class="btn hidden" id="resetBtn" type="button" disabled>새 인증 신청</button></div>
@@ -336,7 +336,7 @@ window.NWConfigReady.then(()=>{
     const cb='nwp_'+Date.now()+'_'+Math.random().toString(36).slice(2),script=document.createElement('script');let timer,done=false;
     function finish(d){if(done)return;done=true;clearTimeout(timer);delete window[cb];script.remove();resolve(d);}
     window[cb]=finish;script.id=cb;script.src=APP+(APP.includes('?')?'&':'?')+new URLSearchParams({action,callback:cb,_:Date.now(),...params});
-    script.onerror=()=>finish({ok:false,error:'서버 연결 실패'});timer=setTimeout(()=>finish({ok:false,error:'서버 응답 지연'}),timeoutMs);document.body.appendChild(script);
+    script.onerror=()=>finish({ok:false,transport:navigator.onLine===false?'offline':'network',error:'서버 연결 실패'});timer=setTimeout(()=>finish({ok:false,transport:'timeout',error:'서버 응답 지연'}),timeoutMs);document.body.appendChild(script);
   });}
 
   function device(){let d=localStorage.getItem('nwProfileDevice');if(!d){d=(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2))+'-'+Math.random().toString(36).slice(2);localStorage.setItem('nwProfileDevice',d);}return d;}
@@ -395,10 +395,111 @@ window.NWConfigReady.then(()=>{
   $('memberHubBtn').onclick=openMemberHub;
   $('memberHubBtn2').onclick=openMemberHub;
   async function loadCandidates(){const d=await jsonp('profileCandidates');if(!d?.ok)return;const dl=$('memberList');dl.innerHTML='';(d.members||[]).forEach(m=>{if(!m.available)return;const o=document.createElement('option');o.value=m.nickname;dl.appendChild(o);});}
-  async function start(){const nickname=$('nickname').value.trim();if(!nickname)return;const b=$('startBtn');b.disabled=true;const d=await jsonp('profileStart',{nickname,device:device()});b.disabled=false;if(!d?.ok){$('authStatus').classList.remove('hidden');$('authStatus').innerHTML='<span class="err">'+(d?.error||'신청 실패')+'</span>';return;}if(d.authenticated&&d.token){localStorage.setItem('nwProfileToken',d.token);localStorage.removeItem('nwProfileRequestId');localStorage.removeItem('nwProfileCode');return loadProfile();}localStorage.setItem('nwProfileRequestId',d.requestId);localStorage.setItem('nwProfileCode',d.code);renderPending(d.code,'카톡 인증코드 입력 대기');}
+  const authRetryLimit=3;
+  const issueLabel='인증코드 발급';
+  function authReference(){
+    return Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();
+  }
+  function authProgress(message,failed=false){
+    const box=$('authStatus');
+    box.classList.remove('hidden');
+    box.classList.toggle('err',failed);
+    box.textContent=message;
+  }
+  function authFailureType(d){
+    if(d?.transport)return d.transport;
+    if(d?.ok===false)return d.retryable?(d.reason==='busy'?'busy':'server'):'';
+    if(d?.ok===true){
+      if(d.authenticated&&typeof d.token==='string'&&d.token)return '';
+      if(!d.authenticated&&typeof d.requestId==='string'&&d.requestId&&/^NW-[A-Z2-9]{6}$/.test(d.code))return '';
+    }
+    return 'invalid_response';
+  }
+  // Never attach a nickname, code, device key or exception to a diagnostic report.
+  function authProblem(trace,attempt,previous){
+    const guide={
+      offline:'인터넷 연결이 끊겼어요. 연결을 확인한 뒤 다시 시도해 주세요.',
+      network:'인증 서버에 연결하지 못했어요. 와이파이와 모바일 데이터를 바꿔 보세요. 계속되면 크롬이나 삼성 인터넷 등 일반 브라우저에서 열어 주세요.',
+      timeout:'서버 응답이 늦어요. 같은 브라우저에서 잠시 후 다시 시도하면 유효한 기존 코드를 받을 수 있어요.',
+      busy:'다른 신청을 처리하고 있어요. 잠시 후 같은 브라우저에서 다시 시도해 주세요.',
+      server:'인증 신청을 처리하지 못했어요. 잠시 후 같은 브라우저에서 다시 시도해 주세요.',
+      invalid_response:'서버 응답을 확인할 수 없어요. 잠시 후 다시 시도해 주세요.',
+      storage:'이 브라우저에 인증 정보를 저장할 수 없어요. 일반 브라우저에서 사이트 데이터 저장을 허용한 뒤 다시 시도해 주세요.',
+      config:'인증 설정을 불러오지 못했어요. 페이지를 새로고침해 주세요.'
+    };
+    authProgress(guide[previous]+'\n계속되면 관리자에게 문의 번호와 오류 문구를 알려 주세요.\n문의 번호 '+trace,true);
+    $('startBtn').dataset.reload=previous==='config'?'yes':'no';
+    $('startBtn').textContent=previous==='config'?'새로고침':'다시 시도';
+    if(APP)void jsonp('profileStartReport',{trace,attempt,previous},6000).catch(()=>{});
+  }
+  $('nickname').addEventListener('input',()=>{
+    if(!$('startBtn').disabled&&$('startBtn').dataset.reload!=='yes'){$('authStatus').classList.add('hidden');$('startBtn').textContent=issueLabel;}
+  });
+  async function start(){
+    const field=$('nickname'),b=$('startBtn'),link=$('consumeLinkCodeBtn');
+    if(b.disabled||link.disabled)return;
+    const nickname=field.value.trim();
+    if(b.dataset.reload==='yes'){location.reload();return;}
+    if(!nickname){authProgress('현재 카카오톡 닉네임을 입력해 주세요.',true);field.focus();return;}
+    const trace=authReference();
+    let previous='',attempt=1;
+    b.disabled=field.disabled=link.disabled=true;
+    b.textContent='발급 확인 중…';
+    try{
+      let key;
+      try{
+        key=device();
+        if(!key||localStorage.getItem('nwProfileDevice')!==key)throw Error();
+      }catch(_){return authProblem(trace,attempt,'storage');}
+      if(!APP)return authProblem(trace,attempt,'config');
+      for(attempt=1;attempt<=authRetryLimit+1;attempt++){
+        authProgress(attempt===1?'기존 신청과 발급 상태를 확인하고 있어요…':'자동 재시도 '+(attempt-1)+'/'+authRetryLimit+' · 발급 상태를 다시 확인하고 있어요…');
+        let d;
+        try{d=await jsonp('profileStart',{nickname,device:key,trace,attempt,previous});}
+        catch(_){d={transport:'network'};}
+        previous=authFailureType(d);
+        if(previous){
+          if(attempt>authRetryLimit)return authProblem(trace,attempt,previous);
+          const delay=1000*Math.pow(2,attempt-1);
+          authProgress('응답을 확인하지 못했어요. '+delay/1000+'초 후 자동 재시도 '+attempt+'/'+authRetryLimit);
+          await new Promise(resolve=>setTimeout(resolve,delay));
+          continue;
+        }
+        if(!d.ok){
+          const support=['quota_exceeded','authorization_required','no_ranking','missing_member'].includes(d.reason);
+          authProgress((d.error||'인증 신청을 확인할 수 없습니다.')+(support?'\n문의 번호 '+trace:''),true);
+          return;
+        }
+        try{
+          if(localStorage.getItem('nwProfileDevice')!==key)throw Error();
+          if(d.authenticated){
+            localStorage.setItem('nwProfileToken',d.token);
+            if(localStorage.getItem('nwProfileToken')!==d.token)throw Error();
+            localStorage.removeItem('nwProfileRequestId');localStorage.removeItem('nwProfileCode');
+          }else{
+            localStorage.setItem('nwProfileCode',d.code);
+            localStorage.setItem('nwProfileRequestId',d.requestId);
+            if(localStorage.getItem('nwProfileRequestId')!==d.requestId||localStorage.getItem('nwProfileCode')!==d.code)throw Error();
+          }
+        }catch(_){return authProblem(trace,attempt,'storage');}
+        $('authStatus').classList.add('hidden');
+        if(d.authenticated)return loadProfile();
+        renderPending(d.code,d.confirmed?'관리자 승인 대기 중':d.reused?'이미 발급된 유효한 코드입니다. 톡방에 올리셨다면 다시 보내지 않아도 됩니다.':'카톡 인증코드 입력 대기');
+        if(d.confirmed){
+          $('authCodeBox').classList.add('hidden');
+          $('copyAuthBtn').disabled=true;
+          $('pendingText').textContent='코드를 이미 확인했어요. 다시 올리지 마시고 관리자 승인을 기다려 주세요.';
+        }
+        return;
+      }
+    }finally{
+      b.disabled=field.disabled=link.disabled=false;
+      if(b.textContent==='발급 확인 중…')b.textContent=issueLabel;
+    }
+  }
   let canRestartAuth=false;
   function setAuthRestart(allowed){canRestartAuth=allowed;$('resetBtn').classList.toggle('hidden',!allowed);$('resetBtn').disabled=!allowed;}
-  function renderPending(code,msg){show('pendingView');setAuthRestart(false);const value=code||localStorage.getItem('nwProfileCode')||'';$('codeText').textContent=value?'인증 '+value:'-';$('copyAuthBtn').disabled=!/^NW-[A-Z2-9]{6}$/.test(value);$('copyAuthStatus').textContent='';$('pendingText').textContent='다음 카카오톡 대화내보내기 집계에서 코드가 확인되면 관리자 승인 대기 상태가 됩니다.';$('pendingStatus').textContent=msg||'상태 확인 대기';}
+  function renderPending(code,msg){show('pendingView');$('authCodeBox').classList.remove('hidden');setAuthRestart(false);const value=code||localStorage.getItem('nwProfileCode')||'';$('codeText').textContent=value?'인증 '+value:'-';$('copyAuthBtn').disabled=!/^NW-[A-Z2-9]{6}$/.test(value);$('copyAuthStatus').textContent='';$('pendingText').textContent='다음 카카오톡 대화내보내기 집계에서 코드가 확인되면 관리자 승인 대기 상태가 됩니다.';$('pendingStatus').textContent=msg||'상태 확인 대기';}
   async function copyAuthPhrase(){
     const text=$('codeText').textContent.trim();if(!/^인증 NW-[A-Z2-9]{6}$/.test(text))return;
     const status=$('copyAuthStatus');let copied=false;
@@ -440,7 +541,8 @@ window.NWConfigReady.then(()=>{
         $('pendingText').textContent=d.status==='expired'?'코드가 만료되었습니다. 유효시간 안에 톡방에 올렸다면 대화집계 후 다시 상태를 확인해주세요. 새 코드가 필요하면 아래에서 신청할 수 있습니다.':'인증 신청이 거절되었습니다. 필요한 내용을 확인한 뒤 새 인증을 신청해주세요.';
         $('pendingStatus').textContent=d.message||'새 인증을 신청할 수 있습니다.';return;
       }
-      $('copyAuthBtn').disabled=!/^인증 NW-[A-Z2-9]{6}$/.test($('codeText').textContent.trim());
+      $('authCodeBox').classList.toggle('hidden',d.status==='awaiting_admin');
+      $('copyAuthBtn').disabled=d.status==='awaiting_admin'||!/^인증 NW-[A-Z2-9]{6}$/.test($('codeText').textContent.trim());
       $('pendingText').textContent=d.status==='awaiting_admin'?'카톡 코드 확인이 완료되었습니다. 관리자 승인까지 기존 신청이 유지됩니다.':'다음 카카오톡 대화내보내기 집계에서 코드가 확인되면 관리자 승인 대기 상태가 됩니다.';
       $('pendingStatus').textContent=d.message||d.status;
     })().catch(e=>{$('pendingStatus').textContent=e?.message||'기기 연결이 잠시 지연됐어요. 다시 확인해주세요.';}).finally(()=>{authStatusJob=null;button.disabled=false;});
@@ -1077,7 +1179,17 @@ window.NWConfigReady.then(()=>{
     const resume=document.createElement('a');resume.dataset.nwFeature='login';resume.className='btn';resume.href=login.href;resume.target='_top';resume.textContent='로그인 화면으로 돌아가기';resume.style.cssText='display:inline-block;text-decoration:none;margin:10px 0';
     $('profileLoadStatus').insertAdjacentElement('beforebegin',resume);
   }
-  loadProfile();
+  loadProfile().catch(()=>{
+    try{
+      if(localStorage.getItem('nwProfileToken')||localStorage.getItem('nwProfileRequestId')){
+        $('profileLoadStatus').textContent='저장된 회원 정보를 확인하지 못했어요. 페이지를 새로고침해 주세요.';
+        return;
+      }
+    }catch(_){}
+    $('profileLoadStatus').textContent='';
+    show('authView');
+    authProgress('인증 정보를 불러오지 못했어요. 브라우저의 사이트 데이터 저장 설정과 인터넷 연결을 확인해 주세요.',true);
+  });
 })();
 });
 </script>
