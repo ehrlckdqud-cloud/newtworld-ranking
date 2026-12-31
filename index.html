@@ -2277,7 +2277,7 @@ body.nw-photo-zoom-open{overflow:hidden}.nw-photo-lightbox[hidden]{display:none!
 
 
 <div class="demo production-note">
-  📌 월간 시즌 점수는 매월 1일 0점으로 초기화되지만, <b>누적점수와 등급은 초기화되지 않습니다.</b>
+  📌 월간 점수는 새달 첫 집계부터 새로 계산합니다. 이벤트가 연장되면 지난 시즌 점수에 이번 달 활동 점수를 더합니다. <b>누적점수와 등급은 초기화되지 않습니다.</b>
   <section class="nw-room-exit-warning" role="note" aria-label="중요: 메인방 퇴장 시 사이트 정보 자동 삭제">
     <strong>⚠️ 중요 주의사항 · 메인방 퇴장 시 전체 정보 삭제</strong>
     <p>뉴트월드 메인방에서 <b>한 번이라도 퇴장하면</b>, 실수로 나갔다가 다시 들어오더라도 기존 뉴트월드 사이트에 저장된 <b>모든 회원정보와 활동 기록이 시스템상 자동 삭제</b>됩니다. 재입장해도 이전 기록은 이어지지 않으니 <b>각별히 주의해 주세요.</b></p>
@@ -2286,6 +2286,7 @@ body.nw-photo-zoom-open{overflow:hidden}.nw-photo-lightbox[hidden]{display:none!
 <div class="section-title"><div><h2>🏆 등급 배지</h2><small>누적점수 기준 · 한 번 해금된 배지는 전체에게 모습이 공개됩니다.</small></div></div>
 <div class="badge-grid" id="badgeGrid"></div>
 <div class="section-title"><div><h2 id="nwRankingTitle">📊 활동왕 실시간 순위</h2><small id="nwRankingAsOf">집계 기준일 확인 중…</small></div></div>
+<p id="eventPeriodNote" hidden style="line-height:1.65;padding:12px 16px;border:1px solid #376c82;border-radius:12px;background:#112b39;color:#c8edff"></p>
 <div class="controls">
 <input id="q" name="newtworld-ranking-member-filter" autocomplete="off" placeholder="닉네임 / 회원ID 검색"/>
 <select id="scoreBasis" aria-label="랭킹 점수 기준"><option value="season">월간점수</option><option value="lifetime">누적</option></select>
@@ -2381,6 +2382,7 @@ function sheetRowsToData(rows){
         cRole=findCol(h,['회원구분','구분','역할','운영구분']),
         cStatus=findCol(h,['회원상태','상태','재실상태']),
         cChat=findCol(h,['채팅']),cPhoto=findCol(h,['사진']),cVideo=findCol(h,['영상']),cIntro=findCol(h,['소개']),cAttendance=findCol(h,['출석횟수','출석']),
+        cPeriod=findCol(h,['행사집계기간']),cExtra=findCol(h,['행사이월점수']),
         cSeason=findCol(h,['시즌총점','월간총점','총점']),cCarry=findCol(h,['전월누적점수','이월누적점수','전월누적']),cLife=findCol(h,['누적점수','영구누적점수']),
         cLifeChat=findCol(h,['누적채팅']),cLifePhoto=findCol(h,['누적사진']),cLifeVideo=findCol(h,['누적영상']),cLifeIntro=findCol(h,['누적소개']),cLifeAttendance=findCol(h,['누적출석','누적출석횟수']),
         cGrade=findCol(h,['활동등급','영구등급']),
@@ -2401,12 +2403,15 @@ function sheetRowsToData(rows){
           prev=cPrev>=0?cleanName(a[cPrev]):'',
           chat=cChat>=0?num(a[cChat]):0,photo=cPhoto>=0?num(a[cPhoto]):0,video=cVideo>=0?num(a[cVideo]):0,intro=cIntro>=0?num(a[cIntro]):0,attendance=cAttendance>=0?num(a[cAttendance]):0,
           calc=chat+photo*5+video*10+intro*500+attendance*50,
-          season=cSeason>=0&&String(a[cSeason]||'').trim()!==''?num(a[cSeason]):calc,
+          period=cPeriod>=0?String(a[cPeriod]||'').trim():'',
+          eventPeriod=/^20\d{2}-(0[1-9]|1[0-2])~20\d{2}-(0[1-9]|1[0-2])$/.test(period)?period:'',
+          eventCarry=eventPeriod&&cExtra>=0?num(a[cExtra]):0,
+          season=cSeason>=0&&String(a[cSeason]||'').trim()!==''?num(a[cSeason]):calc+eventCarry,
           carry=cCarry>=0?num(a[cCarry]):0,
-          life=cLife>=0&&String(a[cLife]||'').trim()!==''?num(a[cLife]):carry+season,
+          life=cLife>=0&&String(a[cLife]||'').trim()!==''?num(a[cLife]):carry+season-eventCarry,
           grade=cGrade>=0?String(a[cGrade]||'').trim():'';
     if(status==='퇴장'||status==='강퇴')continue;
-    out.push({key:memberId||`legacy-row-${r}`,memberId,prevName:prev,rank:null,role,status:status||'재실',date:cDate>=0?String(a[cDate]||''):'',name,chat,photo,video,intro,attendance,seasonTotal:season,lifetimeTotal:life,lifetimeCounts:[cLifeChat,cLifePhoto,cLifeVideo,cLifeIntro,cLifeAttendance].map(c=>c>=0&&String(a[c]??'').trim()!==''?num(a[c]):null),grade,rankMovementPrevious:cMovePrev>=0?num(a[cMovePrev]):0,rankMovementType:cMoveType>=0?String(a[cMoveType]||''):'',rankMovementRank:cMoveRank>=0?num(a[cMoveRank]):0,rankMovementMonth:cMoveMonth>=0?String(a[cMoveMonth]||''):''});
+    out.push({key:memberId||`legacy-row-${r}`,memberId,prevName:prev,rank:null,role,status:status||'재실',date:cDate>=0?String(a[cDate]||''):'',name,chat,photo,video,intro,attendance,eventCarry,eventPeriod,seasonTotal:season,lifetimeTotal:life,lifetimeCounts:[cLifeChat,cLifePhoto,cLifeVideo,cLifeIntro,cLifeAttendance].map(c=>c>=0&&String(a[c]??'').trim()!==''?num(a[c]):null),grade,rankMovementPrevious:cMovePrev>=0?num(a[cMovePrev]):0,rankMovementType:cMoveType>=0?String(a[cMoveType]||''):'',rankMovementRank:cMoveRank>=0?num(a[cMoveRank]):0,rankMovementMonth:cMoveMonth>=0?String(a[cMoveMonth]||''):''});
   }
   const result=out.sort((a,b)=>b.seasonTotal-a.seasonTotal||b.lifetimeTotal-a.lifetimeTotal||(a.memberId||a.name).localeCompare(b.memberId||b.name,'ko'));
   result.forEach((x,i)=>x.rank=i+1);
@@ -2509,7 +2514,20 @@ function renderBadgeLadder(){const unlocked=unlockState(),grid=document.getEleme
 function memberBadge(score){const idx=badgeIndexFor(score),unlocked=unlockState();if(idx<0)return `<span class="no-grade">미획득</span>`;if(!unlocked[idx])return `<span class="no-grade">미해금</span>`;const b=BADGES[idx];return `<div class="member-grade"><img src="${b.image}" alt="${b.name} 등급 배지" decoding="async"><span>${b.name}</span></div>`;}
 function rankingAvatarSlot(member,mobile=false){return `<span class="nw-ranking-avatar-slot nw-ranking-avatar-loading${mobile?' nw-ranking-avatar-mobile':''}" data-ranking-avatar="${encodeURIComponent(member.memberId||'')}"></span>`;}
 function lifetimeCountsText(x,splitRows=false){const items=['채팅','사진','영상','소개','출석'].map((label,i)=>label+' '+(x.lifetimeCounts?.[i]==null?'집계자료 없음':fmt(x.lifetimeCounts[i])));return splitRows?items.slice(0,2).join(' · ')+'<br>'+items.slice(2).join(' · '):items.join(' · ');}
+function rankingPeriodLabel(period){
+  return period.split('~').map(v=>v.slice(0,4)+'년 '+Number(v.slice(5))+'월').join(' ~ ');
+}
 function renderRanking(){
+  const extended=DATA.find(x=>x.eventPeriod)?.eventPeriod;
+  const note=document.getElementById('eventPeriodNote');
+  const heading=document.getElementById('nwRankingTitle');
+  if(extended)heading.textContent='📊 이벤트 합산 순위';
+  else if(!note.hidden)heading.textContent='📊 활동왕 실시간 순위';
+  note.hidden=!extended;
+  note.textContent=extended?'📅 이벤트 연장 · '+rankingPeriodLabel(extended)+' 합산 순위입니다. 활동 횟수는 해당 집계월 기준이며 총점에는 이월점수가 포함됩니다.':'';
+  document.querySelector('#scoreBasis option[value="season"]').textContent=extended?'이벤트 합산점수':'월간점수';
+  document.querySelector('.stat-leader-monthly small').textContent=extended?'🏆 이벤트 1위':'🏆 월간 1위';
+
   const q=document.getElementById('q').value.trim().toLowerCase(),limitVal=document.getElementById('limit').value;
   const lifetime=document.getElementById('scoreBasis').value==='lifetime',scoreField=lifetime?'lifetimeTotal':'seasonTotal';
   const sorted=DATA.filter(x=>limitVal==='all'||x[scoreField]>0).slice().sort((a,b)=>b[scoreField]-a[scoreField]||a.rank-b.rank);
@@ -2528,11 +2546,11 @@ function renderRanking(){
   document.getElementById('tb').innerHTML=list.map(x=>{
     const staffMode=isStaff(x), firstCell=x.viewRank+'위';
     const rowClass=x.viewRank<=10?'top10':x.viewRank<=20?'top20':'';
-    return `<tr class="${rowClass}" data-rank-tier="${Math.max(0,badgeIndexFor(x.lifetimeTotal)+1)}"><td class="rank">${firstCell}</td><td class="ranking-photo-col">${rankingAvatarSlot(x)}</td><td>${memberBadge(x.lifetimeTotal)}</td><td class="name"><span>[${x.name}]</span>${staffStar(x)}${lifetime?'':rankMovementBadge(x)}</td><td class="verification-col">${window.NWMemberVerificationHTML(x.memberId)}</td><td class="detail-col">${x.memberId?`<button class="nw-member-detail-btn" data-member-id="${x.memberId}" type="button">상세보기</button>`:''}</td><td>${x.date}</td><td>${fmt(x.chat)}</td><td>${fmt(x.photo)}</td><td>${fmt(x.video)}</td><td>${x.intro||'-'}</td><td>${x.attendance||'-'}</td><td class="total">${fmt(x.seasonTotal)}<div class="bar"><i style="width:${x.seasonTotal/max*100}%"></i></div></td><td class="lifetime-total"><details class="lifetime-details"><summary aria-label="누적 활동 횟수 보기">${fmt(x.lifetimeTotal)}</summary><div class="lifetime-breakdown">${lifetimeCountsText(x,true)}</div></details><div class="bar lifetime-bar" aria-hidden="true"><i style="width:${Math.max(0,x.lifetimeTotal)/maxLifetime*100}%"></i></div></td></tr>`;
+    return `<tr class="${rowClass}" data-rank-tier="${Math.max(0,badgeIndexFor(x.lifetimeTotal)+1)}"><td class="rank">${firstCell}</td><td class="ranking-photo-col">${rankingAvatarSlot(x)}</td><td>${memberBadge(x.lifetimeTotal)}</td><td class="name"><span>[${x.name}]</span>${staffStar(x)}${lifetime?'':rankMovementBadge(x)}</td><td class="verification-col">${window.NWMemberVerificationHTML(x.memberId)}</td><td class="detail-col">${x.memberId?`<button class="nw-member-detail-btn" data-member-id="${x.memberId}" type="button">상세보기</button>`:''}</td><td>${x.date}</td><td>${fmt(x.chat)}</td><td>${fmt(x.photo)}</td><td>${fmt(x.video)}</td><td>${x.intro||'-'}</td><td>${x.attendance||'-'}</td><td class="total">${fmt(x.seasonTotal)}${x.eventPeriod?`<small style="display:block">이월 ${fmt(x.eventCarry)}점</small>`:''}<div class="bar"><i style="width:${x.seasonTotal/max*100}%"></i></div></td><td class="lifetime-total"><details class="lifetime-details"><summary aria-label="누적 활동 횟수 보기">${fmt(x.lifetimeTotal)}</summary><div class="lifetime-breakdown">${lifetimeCountsText(x,true)}</div></details><div class="bar lifetime-bar" aria-hidden="true"><i style="width:${Math.max(0,x.lifetimeTotal)/maxLifetime*100}%"></i></div></td></tr>`;
   }).join('');
   document.getElementById('cards').innerHTML=list.map(x=>{
     const staffMode=isStaff(x), firstCell=x.viewRank+'위';
-    return `<div class="card" data-rank-tier="${Math.max(0,badgeIndexFor(x.lifetimeTotal)+1)}"><div class="card-head"><div><b>${firstCell} · [${x.name}]${staffStar(x)}${lifetime?'':rankMovementBadge(x)}</b><div style="color:#8da8ba;font-size:12px">${x.date}</div></div><div class="card-head-right">${rankingAvatarSlot(x,true)}${x.memberId?`<button class="nw-member-detail-btn" data-member-id="${x.memberId}" type="button">상세보기</button>`:''}<div class="card-grade-column"><div class="card-grade">${memberBadge(x.lifetimeTotal)}</div>${window.NWMemberVerificationHTML(x.memberId)}</div></div></div><div class="card-score">월간 ${fmt(x.seasonTotal)}점</div><div class="bar"><i style="width:${x.seasonTotal/max*100}%"></i></div><div class="card-meta">채팅 ${fmt(x.chat)} · 사진 ${x.photo} · 영상 ${x.video} · 소개 ${x.intro} · 출석 ${x.attendance||0}<br><span class="card-lifetime-text">누적 ${fmt(x.lifetimeTotal)}점</span><div class="bar lifetime-bar" aria-hidden="true"><i style="width:${Math.max(0,x.lifetimeTotal)/maxLifetime*100}%"></i></div><div class="lifetime-breakdown">${lifetimeCountsText(x)}</div></div></div>`;
+    return `<div class="card" data-rank-tier="${Math.max(0,badgeIndexFor(x.lifetimeTotal)+1)}"><div class="card-head"><div><b>${firstCell} · [${x.name}]${staffStar(x)}${lifetime?'':rankMovementBadge(x)}</b><div style="color:#8da8ba;font-size:12px">${x.date}</div></div><div class="card-head-right">${rankingAvatarSlot(x,true)}${x.memberId?`<button class="nw-member-detail-btn" data-member-id="${x.memberId}" type="button">상세보기</button>`:''}<div class="card-grade-column"><div class="card-grade">${memberBadge(x.lifetimeTotal)}</div>${window.NWMemberVerificationHTML(x.memberId)}</div></div></div><div class="card-score">${x.eventPeriod?'이벤트 합산':'월간'} ${fmt(x.seasonTotal)}점${x.eventPeriod?' · 이월 '+fmt(x.eventCarry)+'점 포함':''}</div><div class="bar"><i style="width:${x.seasonTotal/max*100}%"></i></div><div class="card-meta">채팅 ${fmt(x.chat)} · 사진 ${x.photo} · 영상 ${x.video} · 소개 ${x.intro} · 출석 ${x.attendance||0}<br><span class="card-lifetime-text">누적 ${fmt(x.lifetimeTotal)}점</span><div class="bar lifetime-bar" aria-hidden="true"><i style="width:${Math.max(0,x.lifetimeTotal)/maxLifetime*100}%"></i></div><div class="lifetime-breakdown">${lifetimeCountsText(x)}</div></div></div>`;
   }).join('');
   window.NWPaintRankingAvatars?.();
   // Both leaders are independent of the selected ranking basis, search and table limit.
@@ -2735,6 +2753,7 @@ document.getElementById('nwMusicAppInstall').addEventListener('click',function(e
     <p>관리자 전용 기능입니다. 계절 테마는 모든 방문자에게 공통 적용되며, 자동을 선택하면 3~5월 봄 · 6~8월 여름 · 9~11월 가을 · 12~2월 겨울로 전환됩니다.</p>
     <div class="nw-admin-actions"><button class="nw-admin-action" id="nwOpenEventBookAdmin" type="button"><b>🎁 월간 이벤트 사진 관리</b><br><small>월별 사진 업로드 · 순서 변경 · 삭제</small></button>
       <button class="nw-admin-action" id="nwExportGameDefaults" type="button">게임 기본설정 내보내기</button>
+      <a class="nw-admin-action" href="content-admin.html#rankingPeriod"><b>📅 월간 랭킹 연장</b><br><small>점수 합산 기간 확인 · 다음 달 연장 예약과 취소</small></a>
       <a class="nw-admin-action" href="content-admin.html">포인트 · 외부 고객 관리</a>
       <a class="nw-admin-action" href="content-admin.html#featureSettings">로그인 · AI비서 운영 설정</a>
       <a class="nw-admin-action" href="login-settings.html">간편 로그인 설정</a>
@@ -3424,7 +3443,7 @@ document.getElementById('nwMusicAppInstall').addEventListener('click',function(e
     if(!dateEl||!data||!data.ok||!/^\d{4}-\d{2}-\d{2}$/.test(data.latestChatDate||''))return false;
     const time=/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(data.latestChatTime||'')?' '+data.latestChatTime:'';
     dateEl.textContent=data.latestChatDate.replace(/-/g,'.')+time+' 기준';dateEl.dataset.loaded='1';
-    if(titleEl&&/^\d{4}-\d{2}$/.test(data.month||''))titleEl.textContent='📊 '+Number(data.month.slice(5))+'월 활동왕 실시간 순위';
+    if(titleEl&&document.getElementById('eventPeriodNote')?.hidden!==false&&/^\d{4}-\d{2}$/.test(data.month||''))titleEl.textContent='📊 '+Number(data.month.slice(5))+'월 활동왕 실시간 순위';
     return true;
   };
   window.NWRefreshRankingMeta=function(){

@@ -1,4 +1,27 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>콘텐츠 이용 관리</title><link rel="stylesheet" href="assets/content-access.css"><script src="site-config.js"></script><script src="assets/newt-ui.js"></script><script src="assets/admin-access.js?v=20261102"></script><script src="assets/content-access.js?v=20261025-courses"></script><style>.member-picker{max-height:260px;overflow:auto;border:1px solid #34654c;border-radius:10px;padding:8px}.member-picker label{display:flex;align-items:center;gap:10px;padding:7px}.member-picker input{width:auto;margin:0}#usageDialog,#recentUsageDialog{width:min(540px,calc(100% - 24px));max-height:80dvh;border:1px solid #478b71;border-radius:16px;padding:20px;color:#eafff4;background:#102e23}#usageDialog::backdrop,#recentUsageDialog::backdrop{background:#00130dbb}.usage-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.usage-head h2{font-size:18px}#usageList{list-style:none;padding:0}#usageList li{padding:12px 0;border-bottom:1px solid #34654c;overflow-wrap:anywhere}#gemMembers td{white-space:nowrap}#gemMembers button{text-decoration:underline;color:#a5efc6}#adjustSelected{overflow-wrap:anywhere}#recentUsageDialog{box-sizing:border-box;width:min(720px,calc(100% - 20px))}#recentUsageDialog table{width:100%;font-size:clamp(12px,2vw,15px)}#recentUsageDialog td{overflow-wrap:anywhere}#recentUsageDialog td:last-child{text-align:right}#recentPager{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:16px}#recentPager button[aria-current]{font-weight:bold;text-decoration:underline}</style><main><a href="index.html">메인으로</a><h1>뉴트젬 · 외부 고객 관리</h1><p id="status" role="status">관리자 확인 중…</p><button id="adminRetry" type="button" hidden>관리자 로그인 / 다시 시도</button><div id="adminBody" hidden>
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>콘텐츠 이용 관리</title><link rel="stylesheet" href="assets/content-access.css"><script src="site-config.js"></script><script src="assets/newt-ui.js"></script><script src="assets/admin-access.js?v=20261102"></script><script src="assets/content-access.js?v=20261025-courses"></script><style>.member-picker{max-height:260px;overflow:auto;border:1px solid #34654c;border-radius:10px;padding:8px}.member-picker label{display:flex;align-items:center;gap:10px;padding:7px}.member-picker input{width:auto;margin:0}#usageDialog,#recentUsageDialog{width:min(540px,calc(100% - 24px));max-height:80dvh;border:1px solid #478b71;border-radius:16px;padding:20px;color:#eafff4;background:#102e23}#usageDialog::backdrop,#recentUsageDialog::backdrop{background:#00130dbb}.usage-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.usage-head h2{font-size:18px}#usageList{list-style:none;padding:0}#usageList li{padding:12px 0;border-bottom:1px solid #34654c;overflow-wrap:anywhere}#gemMembers td{white-space:nowrap}#gemMembers button{text-decoration:underline;color:#a5efc6}#adjustSelected{overflow-wrap:anywhere}#recentUsageDialog{box-sizing:border-box;width:min(720px,calc(100% - 20px))}#recentUsageDialog table{width:100%;font-size:clamp(12px,2vw,15px)}#recentUsageDialog td{overflow-wrap:anywhere}#recentUsageDialog td:last-child{text-align:right}#recentPager{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:16px}#recentPager button[aria-current]{font-weight:bold;text-decoration:underline}
+#rankingPeriod{scroll-margin-top:18px;line-height:1.6}
+#periodTitle{font-size:1.25rem;margin:0 0 12px}
+.periodTop,.periodButtons{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.periodTop{justify-content:space-between}
+.periodTop small,.periodHelp{color:#b1cabd}
+#periodNow{display:block;font-size:1.1rem}
+#periodNext:not(:empty){background:#274639;border-radius:30px;font-size:.88rem;padding:4px 12px}
+#periodNext.extended{background:#123e32;color:#8bf2cb}
+#periodToggle{background:#85e7b6;color:#073727;font-weight:bold}
+.periodHelp{margin-bottom:0;font-size:.91rem}
+#periodMessage{color:#ffe4a2}
+</style><main><a href="index.html">메인으로</a><h1>뉴트젬 · 외부 고객 관리</h1><p id="status" role="status">관리자 확인 중…</p><button id="adminRetry" type="button" hidden>관리자 로그인 / 다시 시도</button><div id="adminBody" hidden>
+<section id="rankingPeriod" aria-labelledby="periodTitle">
+ <h2 id="periodTitle">월간 랭킹 연장</h2>
+ <div class="periodTop"><div><small>현재 집계 기간</small><strong id="periodNow">확인 중…</strong></div><span id="periodNext"></span></div>
+ <p id="periodPlan"></p>
+ <div class="periodButtons">
+  <button type="button" id="periodToggle" disabled>연장 설정</button>
+  <button type="button" id="periodReload" disabled>새로고침</button>
+ </div>
+ <p id="periodMessage" role="status"></p>
+ <p class="periodHelp">이벤트를 미룰 때 한 달씩 연장할 수 있습니다. 다음 달 자료를 처음 집계하기 전까지 예약하거나 취소하세요. 추가 예약이 없으면 그다음 달부터 새 시즌이 시작됩니다. 누적점수와 등급은 그대로 유지됩니다.</p>
+</section>
 <section id="featureSettings"><h2>로그인 · AI비서 운영 설정</h2>
 <p>간편 로그인 <button type="button" data-switch="login" disabled>상태 확인 중…</button></p>
 <p>AI비서 <button type="button" data-switch="ai" disabled>상태 확인 중…</button></p>
@@ -33,4 +56,4 @@
 <p id="recentStatus" role="status"></p>
 <table id="recentTable" hidden><thead><tr><th>회원</th><th>사용 일시 (한국시간)</th><th>사용처</th><th>사용량</th></tr></thead><tbody id="recentRows"></tbody></table>
 <button type="button" id="recentRetry" hidden>다시 불러오기</button>
-<nav id="recentPager" aria-label="사용내역 페이지"></nav></dialog></main><script src="assets/feature-settings.js"></script><script src="assets/update-editor.js?v=visibility-1"></script><script src="assets/content-admin.js?v=20261213-prices"></script></html>
+<nav id="recentPager" aria-label="사용내역 페이지"></nav></dialog></main><script src="assets/ranking-period.js"></script><script src="assets/feature-settings.js"></script><script src="assets/update-editor.js?v=visibility-1"></script><script src="assets/content-admin.js?v=20261213-prices"></script></html>
