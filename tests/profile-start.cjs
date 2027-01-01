@@ -13,8 +13,14 @@ async function run(answers,mode=''){
      classList:{toggle:(k,on)=>on?hidden.add(k):hidden.delete(k),add:k=>hidden.add(k),remove:k=>hidden.delete(k),contains:k=>hidden.has(k)},
      set textContent(v){this.text=v;if(id==='authStatus')progress.push(v)},get textContent(){return this.text}};
  }
- const win={addEventListener(){}},document={createElement:()=>({setAttribute(){},scrollIntoView(){}})};
+ const win={addEventListener(){}},document={createElement:()=>({remove(){},setAttribute(){},scrollIntoView(){}})};
  const routes=[];
+ document.head={appendChild(script){
+   if(mode!=='sheet')return script.onerror();
+   const cb=script.src.match(/responseHandler:(nwRosterReply[0-9]+)/)[1];
+   routes.push('sheet');
+   win[cb]({table:{cols:[{id:'E',label:'현재 닉네임'},{id:'H',label:'회원상태'}],rows:['[IH]','쏨','TEST','test','Mixed & (A)','<a>','퇴장자'].map(n=>({c:[{v:n},{v:n==='퇴장자'?'퇴장':'재실'}]}))}});
+ }};
  async function fetch(url,opts){
    assert.equal(opts.method,'POST');assert.equal(opts.credentials,'omit');
    assert(!url.includes('?'));
@@ -23,7 +29,7 @@ async function run(answers,mode=''){
    if(q.action==='profileStartReport'){reports.push(q);return Response.json({ok:true});}
    if(q.action==='profileCandidates'||q.action==='ranking'){
      routes.push(q.action+'-'+q.route);
-     if(mode==='none'||(mode==='rank'&&q.action!=='ranking')||(mode==='relay'&&q.route==='direct'))throw Error();
+     if(mode==='sheet'||mode==='none'||(mode==='rank'&&q.action!=='ranking')||(mode==='relay'&&q.route==='direct'))throw Error();
      return Response.json({ok:true,members:['J','IH','쏨','TEST','test','Mixed & (A)','<a>'].map(nickname=>({nickname,available:true}))});
    }
    if(q.action==='profileStatus')return q.route==='direct'?Response.json({ok:false,transport:'network'}):Response.json({ok:true,status:'awaiting_admin'});
@@ -37,7 +43,7 @@ async function run(answers,mode=''){
    setTimeout:(f,t)=>setTimeout(f,0),clearTimeout,navigator:{onLine:mode!=='offline'},loadProfile(){c.loaded=true;},
    localStorage:{getItem:k=>values.get(k),setItem:(k,v)=>{if(mode==='storage')throw Error();values.set(k,v)},removeItem:k=>values.delete(k)}};
  vm.runInNewContext(src,c);
- if(['none','rank','relay','roster'].includes(mode)){
+ if(['none','rank','relay','roster','sheet'].includes(mode)){
   document.activeElement=$('nickname');
   if(mode==='none')values.set('nwPublicRoster2',JSON.stringify({at:Date.now(),names:['J','IH']}));
   await c.loadCandidates();
@@ -51,7 +57,7 @@ async function run(answers,mode=''){
 (async()=>{
  const fallback=await run([ok],'config');
  assert.deepEqual(fallback.calls.map(q=>q.route),['relay']);
- for(const mode of ['none','rank','relay','roster']){
+ for(const mode of ['none','rank','relay','roster','sheet']){
   const {c,$,routes,values,calls}=await run([ok],mode);
   const f=$('nickname'),list=$('memberList');
   const type=s=>{f.value=s;f.dispatchEvent(new Event('input'));return list.children.map(r=>r.textContent)};
@@ -65,6 +71,7 @@ async function run(answers,mode=''){
   }else{
    assert.deepEqual(type('쏨'),['쏨']);assert.deepEqual(type('&'),['Mixed & (A)']);assert.deepEqual(type('<a>'),['<a>']);
   }
+  if(mode==='sheet'){assert(routes.includes('sheet')&&!routes.includes('ranking-relay'));assert.deepEqual(type('퇴장자'),[]);assert.match($('rosterState').textContent,/공개 랭킹/);}
   if(mode==='rank')assert.equal(routes.at(-1),'ranking-relay');
   if(mode==='relay')assert.match($('rosterState').textContent,/중계 연결 정상/);
   f.value='직접 입력';await c.start();assert.equal(calls[0].nickname,'직접 입력');

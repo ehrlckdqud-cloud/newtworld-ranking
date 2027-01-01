@@ -522,6 +522,39 @@ window.NWConfigReady.then(()=>{
     rosterState('최근 공개 랭킹 명단 '+names.length+'명 · 발급 시 재확인','warn');return true;
   }
   window.addEventListener('storage',e=>{if(e.key===rosterKey&&['pending','unavailable','cache'].includes(listSource))useCachedRoster();});
+  // Only public roster suggestions, never an eligibility or approval decision.
+  // No nickname, device, account or application data is sent in this request.
+  let publicQuery=0;
+  function rankingDirect(){
+    return new Promise(resolve=>{
+      const cb='nwRosterReply'+(++publicQuery);
+      const script=document.createElement('script');
+      let done=false;
+      const finish=d=>{
+        if(done)return;
+        done=true;clearTimeout(timer);delete window[cb];script.remove();resolve(d);
+      };
+      const timer=setTimeout(()=>finish({ok:false,transport:'timeout'}),9500);
+      script.async=true;script.referrerPolicy='no-referrer';
+      script.onerror=()=>finish({ok:false,transport:'network'});
+      window[cb]=data=>{
+        try{
+          const t=data?.table;
+          if(t?.cols?.length!==2||t.cols[0].id!=='E'||t.cols[1].id!=='H'||
+            t.cols[0].label.replace(/\s/g,'')!=='현재닉네임'||t.cols[1].label.replace(/\s/g,'')!=='회원상태')throw Error();
+          const members=[];
+          for(const row of t.rows){
+            if(String(row.c?.[1]?.v||'재실').trim()!=='재실')continue;
+            const nickname=String(row.c?.[0]?.v??'').trim().replace(/^\[([\s\S]*)\]$/,'$1').trim();
+            if(nickname)members.push({nickname,available:true});
+          }
+          finish({ok:true,members});
+        }catch(_){finish({ok:false,transport:'invalid_response'});}
+      };
+      script.src='https://docs.google.com/spreadsheets/d/1BJtdycwIMsbAaJnJg8l5yYmLpSgWVKVVy7l8UAeMq24/gviz/tq?sheet='+encodeURIComponent('랭킹')+'&headers=1&tq=select%20E%2CH%20where%20C%20is%20not%20null&tqx=out:json;responseHandler:'+cb+'&_='+Date.now();
+      document.head.appendChild(script);
+    });
+  }
   async function loadCandidates(){
     const gen=++rosterGeneration;
     listSource='pending';names=[];closeNames();
@@ -530,7 +563,7 @@ window.NWConfigReady.then(()=>{
     else rosterState('회원 명단 연결 확인 중…');
     const first=routePreference;
     const check=async(action,path,ms)=>{
-      const d=await postAuth(action,{},path,ms);
+      const d=path==='sheet'?await rankingDirect():await postAuth(action,{},path,ms);
       const found=d.ok&&Array.isArray(d.members)?uniqueNames(d.members.filter(m=>m?.available===true).map(m=>m.nickname)):[];
       if(!found.length)throw Error('unavailable');
       return {source:action==='ranking'?'ranking':path,found};
@@ -541,8 +574,16 @@ window.NWConfigReady.then(()=>{
       catch(_){
         if(gen!==rosterGeneration)return;
         rosterState((names.length?'최근 명단 표시 중 · ':'')+'예비 연결 확인 중…');
+        // Display fresh suggestions even while the alternate server is connecting.
+        const backup=check('ranking','sheet').then(r=>{
+          if(gen===rosterGeneration&&['pending','cache','unavailable'].includes(listSource)){
+            names=r.found;listSource='ranking';drawNames();
+            rosterState('공개 랭킹 예비 명단 '+names.length+'명 · 인증 연결 확인 중…','warn');
+          }
+          return r;
+        }).catch(()=>null);
         try{result=await check('profileCandidates',otherPath(first),11000);}
-        catch(_){result=await check('ranking','relay',10000);}
+        catch(_){result=await backup||await check('ranking','relay',10000);}
       }
       if(gen!==rosterGeneration)return;
       listSource=result.source;names=result.found;
@@ -1357,13 +1398,13 @@ window.NWConfigReady.then(()=>{
     const runCheck=async()=>{
       $('reloadRoster').disabled=true;
       const gen=++rosterGeneration;
-      const checks=[['direct','profileCandidates','인증 서버 직접 연결'],['relay','profileCandidates','인증 서버 중계 연결'],['relay','ranking','공개 랭킹 예비 명단']];
+      const checks=[['direct','profileCandidates','인증 서버 직접 연결'],['relay','profileCandidates','인증 서버 중계 연결'],['sheet','ranking','공개 랭킹 직접 연결'],['relay','ranking','공개 랭킹 중계 연결']];
       const messages=checks.map(c=>c[2]+' 확인 중…');
       const draw=()=>authProgress(messages.join('\n'),false);
       draw();let best=99;
       names=[];closeNames();rosterState('연결 확인 중…');
       await Promise.all(checks.map(async([via,action,label],i)=>{
-        const d=await postAuth(action,{},via,20000);
+        const d=via==='sheet'?await rankingDirect():await postAuth(action,{},via,20000);
         const found=d.ok&&Array.isArray(d.members)?uniqueNames(d.members.filter(m=>m?.available).map(m=>m.nickname)):[];
         if(gen!==rosterGeneration)return;
         messages[i]=label+' · '+(found.length?'정상 ('+found.length+'명)':transportLabel[d.transport]||'명단 확인 실패');
@@ -1372,7 +1413,7 @@ window.NWConfigReady.then(()=>{
       }));
       if(gen!==rosterGeneration)return;
       if(!names.length&&!useCachedRoster())rosterState('추천 명단을 확인하지 못했어요.','warn');
-      else if(best<99)rosterState('추천 목록을 시험할 수 있어요.',best===2?'warn':'ok');
+      else if(best<99)rosterState('추천 목록을 시험할 수 있어요.',best>=2?'warn':'ok');
       $('reloadRoster').disabled=false;
       $('startBtn').textContent='점검 완료 · 발급 비활성';
     };
