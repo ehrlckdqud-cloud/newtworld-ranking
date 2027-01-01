@@ -10,7 +10,44 @@
 #periodToggle{background:#85e7b6;color:#073727;font-weight:bold}
 .periodHelp{margin-bottom:0;font-size:.91rem}
 #periodMessage{color:#ffe4a2}
-</style><main><a href="index.html">메인으로</a><h1>뉴트젬 · 외부 고객 관리</h1><p id="status" role="status">관리자 확인 중…</p><button id="adminRetry" type="button" hidden>관리자 로그인 / 다시 시도</button><div id="adminBody" hidden>
+#manualApproval{scroll-margin-top:16px;line-height:1.55;overflow-wrap:anywhere}
+#manualApproval h2{margin:4px 0 12px}#manualApproval p{margin:10px 0 15px}
+#manualApproval [hidden]{display:none!important}#maQuery{flex:1;min-width:0}
+#maResults{display:grid;gap:6px;max-height:245px;overflow:auto;margin-top:12px}
+#maResults button{text-align:left;overflow-wrap:anywhere}#maResults button[aria-pressed=true]{border-color:#82e1bf;background:#1f4c3d}
+#maMember,#maSecret{background:#0d201a;padding:14px;border-radius:12px;margin-top:12px}
+#maMember label{display:flex;align-items:baseline;margin:14px 0}
+#maFind,#maIssue:not(:disabled){background:#84e5bf;color:#06281b;font-weight:700}
+#maState,#maStatus{color:#ffe4a2}#maCode{user-select:all;display:block;color:#9af8d0;font-size:clamp(17px,3vw,23px);padding:8px 0 16px}
+</style><main><a href="index.html">메인으로</a><h1>회원 인증 · 뉴트젬 · 외부 고객 관리</h1><p id="status" role="status">관리자 확인 중…</p><button id="adminRetry" type="button" hidden>관리자 로그인 / 다시 시도</button><div id="adminBody" hidden>
+<section id="manualApproval" aria-labelledby="manualTitle">
+ <small>내 페이지 인증</small>
+ <h2 id="manualTitle">회원 수동 승인</h2>
+ <p>오픈채팅 프로필과 회원 정보를 대조한 뒤 본인에게만 1대1로 코드를 전달하세요. 기존 인증 신청이 없어도 됩니다.</p>
+ <form id="maSearch" class="row">
+  <input id="maQuery" type="search" aria-label="현재 닉네임 또는 회원ID" placeholder="현재 닉네임 또는 회원ID" maxlength="128" autocomplete="off" required>
+  <button id="maFind">회원 검색</button>
+ </form>
+ <div id="maResults"></div>
+ <div id="maMember" hidden>
+  <strong id="maName"></strong>
+  <div id="maState"></div>
+  <label><input type="checkbox" id="maVerified" autocomplete="off"> 선택한 회원의 본인 여부와 전달할 상대를 확인했습니다.</label>
+  <div class="row">
+   <button type="button" id="maIssue" disabled>수동 승인 및 코드 발급</button>
+   <button type="button" id="maCancel" hidden>미사용 코드 취소</button>
+  </div>
+ </div>
+ <div id="maSecret" hidden>
+  <small>회원에게 전달할 일회용 연결 코드</small>
+  <code dir="ltr" id="maCode"></code>
+  <div class="row"><button type="button" id="maCopy">코드 복사</button><button type="button" id="maHide">코드 숨기기</button></div>
+  <p>회원은 <a href="profile.html?connect=1" target="_blank" rel="noopener noreferrer">연결 코드 입력 화면</a>에서 코드를 등록합니다. 숨긴 코드는 다시 볼 수 없어요.</p>
+  <button type="button" id="maShare">회원용 입력 링크 복사</button>
+ </div>
+ <p id="maStatus" role="status" aria-live="polite"></p>
+ <small>10분 이내에 한 번만 사용할 수 있습니다. 재발급하면 이전 관리자 코드는 무효가 됩니다. 사용 여부는 회원을 다시 검색해 확인하세요.</small>
+</section>
 <section id="rankingPeriod" aria-labelledby="periodTitle">
  <h2 id="periodTitle">월간 랭킹 연장</h2>
  <div class="periodTop"><div><small>현재 집계 기간</small><strong id="periodNow">확인 중…</strong></div><span id="periodNext"></span></div>
@@ -56,4 +93,4 @@
 <p id="recentStatus" role="status"></p>
 <table id="recentTable" hidden><thead><tr><th>회원</th><th>사용 일시 (한국시간)</th><th>사용처</th><th>사용량</th></tr></thead><tbody id="recentRows"></tbody></table>
 <button type="button" id="recentRetry" hidden>다시 불러오기</button>
-<nav id="recentPager" aria-label="사용내역 페이지"></nav></dialog></main><script src="assets/ranking-period.js"></script><script src="assets/feature-settings.js"></script><script src="assets/update-editor.js?v=visibility-1"></script><script src="assets/content-admin.js?v=20261213-prices"></script></html>
+<nav id="recentPager" aria-label="사용내역 페이지"></nav></dialog></main><script src="assets/auth-direct.js?v=1"></script><script src="assets/manual-approval.js?v=1"></script><script src="assets/ranking-period.js"></script><script src="assets/feature-settings.js"></script><script src="assets/update-editor.js?v=visibility-1"></script><script src="assets/content-admin.js?v=20261213-prices"></script></html>
