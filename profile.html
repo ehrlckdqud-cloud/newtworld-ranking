@@ -211,6 +211,22 @@ button.gem-line{width:100%;color:var(--text);font-family:inherit;text-align:left
 
 </style>
 <script src="assets/badges/grades-v335.js"></script>
+<style>
+.nw-pick{position:relative;margin-bottom:16px}
+#authView .nw-pick input{font-size:16px;margin:0}
+#memberList[hidden]{display:none}
+#memberList{max-height:min(32vh,248px);overflow:auto;overscroll-behavior:contain;border:1px solid #427265;border-radius:12px;background:#0a1b24;margin-top:5px;scroll-padding:4px}
+#memberList [role=option]{font-size:16px;line-height:1.45;min-height:44px;padding:12px 15px;color:#edf8ff;cursor:pointer;overflow-wrap:anywhere;white-space:pre-wrap;border-bottom:1px solid #1c3643}
+#memberList [role=option]:last-child{border-bottom:none}
+#memberList [aria-selected=true],#memberList [role=option]:hover{background:#154c46}
+.nw-connection{display:flex;align-items:center;justify-content:space-between;gap:8px;line-height:1.55;margin:6px 0;font-size:14px;color:#b4cbd5}
+#rosterState[data-kind=ok]{color:#7de4bc}
+#rosterState[data-kind=warn]{color:#ffd082}
+#reloadRoster{font:inherit;font-weight:700;flex-shrink:0;background:transparent;border:1px solid #416571;color:#d9f2f3;border-radius:9px;min-height:40px;padding:6px 11px;cursor:pointer}
+#reloadRoster:disabled{opacity:.6;cursor:wait}
+#reloadRoster:focus-visible,#nickname:focus-visible{outline:2px solid #80efc8;outline-offset:2px}
+#authView .hint{font-size:14px}
+</style>
 </head>
 <body>
 <div class="shell">
@@ -224,7 +240,13 @@ button.gem-line{width:100%;color:var(--text);font-family:inherit;text-align:left
     <h2>내 페이지 인증</h2>
     <p data-nw-feature="login" style="margin:8px 0 14px"><a class="btn" href="login.html?returnTo=profile.html" target="_top" style="display:inline-block;text-decoration:none;font-size:13px">연결한 계정으로 로그인</a></p>
     <p>본인의 <b>현재 카카오톡 닉네임</b>을 입력하세요. 인증코드는 오픈채팅방에서 직접 말해야 하며, 코드가 확인되어도 <b>관리자 승인 전에는 연결되지 않습니다.</b></p>
-    <div class="field"><label>현재 닉네임</label><input id="nickname" list="memberList" autocomplete="off" placeholder="예: 김규민"><datalist id="memberList"></datalist></div>
+    <div class="field nw-pick">
+      <label for="nickname">현재 닉네임</label>
+      <input id="nickname" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="128" placeholder="예: 김규민" role="combobox" aria-autocomplete="list" aria-controls="memberList" aria-expanded="false" aria-describedby="rosterState">
+      <div id="memberList" role="listbox" aria-label="재실 회원 추천" hidden></div>
+      <div class="nw-connection"><span id="rosterState" role="status" aria-live="polite">회원 명단 연결 확인 중…</span><button id="reloadRoster" type="button">다시 확인</button></div>
+      <div class="hint">목록에서 선택하거나 카카오톡 닉네임을 그대로 입력하세요.</div>
+    </div>
     <button class="btn primary" id="startBtn">인증코드 발급</button>
     <div class="hint">동명이인이 실제로 존재하면 자동 신청을 막고 관리자 확인으로 전환합니다. 닉네임만 같다고 자동 승인되지 않습니다.</div>
     <div id="authStatus" class="status hidden" role="status" aria-live="polite" aria-atomic="true" style="white-space:pre-line;overflow-wrap:anywhere;line-height:1.6"></div>
@@ -394,7 +416,147 @@ window.NWConfigReady.then(()=>{
   function openMemberHub(){location.href='members.html?v=2.18&_='+Date.now();}
   $('memberHubBtn').onclick=openMemberHub;
   $('memberHubBtn2').onclick=openMemberHub;
-  async function loadCandidates(){const d=await jsonp('profileCandidates');if(!d?.ok)return;const dl=$('memberList');dl.innerHTML='';(d.members||[]).forEach(m=>{if(!m.available)return;const o=document.createElement('option');o.value=m.nickname;dl.appendChild(o);});}
+  const relayURL='https://newtworld-auth.ehrlckdqud.chatgpt.site/v1';
+  const rosterKey='nwPublicRoster2';
+  let routePreference='direct',listSource='pending',rosterGeneration=0,names=[],activeName=-1,composing=false;
+  const otherPath=via=>via==='relay'?'direct':'relay';
+  const routeName=via=>via==='relay'?'중계 연결':'직접 연결';
+  const transportLabel={offline:'오프라인',network:'연결 실패',timeout:'시간 초과',invalid_response:'응답 오류',upstream:'서버 응답 오류',rate:'요청 한도',config:'설정 없음',server:'서버 처리 오류',busy:'처리 중',storage:'저장 실패'};
+  async function postAuth(action,params,via,ms=19000){
+    if(via==='direct'&&!APP)return {ok:false,transport:'config'};
+    const abort=new AbortController();
+    const timer=setTimeout(()=>abort.abort(),ms);
+    try{
+      const payload=JSON.stringify({...params,action,nwAuth:2,route:via});
+      const resp=await fetch(via==='relay'?relayURL:APP,{
+        method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:abort.signal,
+        body:via==='relay'?payload:new URLSearchParams({payload})
+      });
+      let result;
+      try{result=await resp.json();}catch(e){return {ok:false,transport:abort.signal.aborted?'timeout':'invalid_response'};}
+      if(!resp.ok||result?.transport)return {ok:false,transport:Object.hasOwn(transportLabel,result?.transport)?result.transport:'upstream'};
+      if(typeof result?.ok!=='boolean')return {ok:false,transport:'invalid_response'};
+      return result;
+    }catch(_){return {ok:false,transport:abort.signal.aborted?'timeout':navigator.onLine===false?'offline':'network'};}
+    finally{clearTimeout(timer);}
+  }
+  async function authRead(action,params,ms=19000){
+    const first=routePreference;
+    for(const path of [first,otherPath(first)]){
+      const d=await postAuth(action,params,path,ms);
+      if(!d.transport&&!d.retryable){if(action!=='profileStartReport')routePreference=path;return d;}
+    }
+    return {ok:false,retryable:true,error:'인증 서버 연결을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'};
+  }
+  function normalizeName(value){return value.normalize('NFC').trim().replace(/[\u200B-\u200D\u2060\uFEFF]/g,'').toLocaleLowerCase('ko-KR');}
+  function uniqueNames(items){
+    const m=new Map();
+    if(!Array.isArray(items))return [];
+    for(const name of items){
+      if(typeof name!=='string'||!name.trim()||name.length>128)continue;
+      const k=normalizeName(name);
+      m.set(k,m.has(k)?null:name.trim());
+    }
+    return Array.from(m.values()).filter(Boolean).sort((a,b)=>a.localeCompare(b,'ko'));
+  }
+  function closeNames(){
+    activeName=-1;$('memberList').hidden=true;$('nickname').setAttribute('aria-expanded','false');
+    $('nickname').removeAttribute('aria-activedescendant');
+  }
+  function selectName(s){
+    const f=$('nickname');
+    if(f.disabled)return;
+    f.value=s;f.focus();f.dispatchEvent(new Event('input',{bubbles:true}));closeNames();
+  }
+  function drawNames(){
+    closeNames();
+    const list=$('memberList'),field=$('nickname'),q=normalizeName(field.value);
+    list.replaceChildren();
+    if(composing||document.activeElement!==field||field.disabled||!q)return;
+    const matches=names.filter(s=>normalizeName(s).includes(q)).sort((a,b)=>Number(normalizeName(b).startsWith(q))-Number(normalizeName(a).startsWith(q))).slice(0,12);
+    matches.forEach((s,i)=>{
+      const row=document.createElement('div');
+      row.id='nwName'+i;row.setAttribute('role','option');row.setAttribute('aria-selected','false');
+      row.textContent=s;row.onmousedown=e=>e.preventDefault();row.onclick=()=>selectName(s);
+      list.appendChild(row);
+    });
+    if(matches.length){list.hidden=false;field.setAttribute('aria-expanded','true');}
+  }
+  const nameField=$('nickname');
+  nameField.addEventListener('compositionstart',()=>{composing=true;closeNames();});
+  nameField.addEventListener('compositionend',()=>{composing=false;drawNames();});
+  nameField.addEventListener('input',drawNames);
+  nameField.addEventListener('focus',drawNames);
+  nameField.addEventListener('click',drawNames);
+  nameField.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==nameField)closeNames();},220));
+  nameField.addEventListener('keydown',e=>{
+    if(e.isComposing||composing)return;
+    if(e.key==='Escape'){if(!$('memberList').hidden){e.preventDefault();e.stopPropagation();closeNames();}return;}
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      if($('memberList').hidden)drawNames();
+      const rows=$('memberList').children;
+      if(!rows.length)return;
+      e.preventDefault();
+      activeName=activeName<0?(e.key==='ArrowDown'?0:rows.length-1):(activeName+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length;
+      Array.from(rows).forEach((r,i)=>r.setAttribute('aria-selected',String(i===activeName)));
+      nameField.setAttribute('aria-activedescendant',rows[activeName].id);
+      rows[activeName].scrollIntoView({block:'nearest'});
+    }else if(e.key==='Enter'&&activeName>=0&&!$('memberList').hidden){
+      e.preventDefault();selectName($('memberList').children[activeName].textContent);
+    }
+  });
+  function rosterState(message,kind=''){
+    $('rosterState').textContent=message;$('rosterState').dataset.kind=kind;
+  }
+  function readRankCache(){
+    try{
+      const x=JSON.parse(localStorage.getItem(rosterKey));
+      if(x&&Number.isFinite(x.at)&&Date.now()>=x.at&&Date.now()-x.at<86400000)return uniqueNames(x.names);
+    }catch(_){}
+    return [];
+  }
+  function useCachedRoster(){
+    const recent=readRankCache();
+    if(!recent.length)return false;
+    names=recent;listSource='cache';drawNames();
+    rosterState('최근 공개 랭킹 명단 '+names.length+'명 · 발급 시 재확인','warn');return true;
+  }
+  window.addEventListener('storage',e=>{if(e.key===rosterKey&&['pending','unavailable','cache'].includes(listSource))useCachedRoster();});
+  async function loadCandidates(){
+    const gen=++rosterGeneration;
+    listSource='pending';names=[];closeNames();
+    $('reloadRoster').disabled=true;
+    if(useCachedRoster())rosterState('최근 랭킹 명단 표시 중 · 서버 확인 중…');
+    else rosterState('회원 명단 연결 확인 중…');
+    const first=routePreference;
+    const check=async(action,path,ms)=>{
+      const d=await postAuth(action,{},path,ms);
+      const found=d.ok&&Array.isArray(d.members)?uniqueNames(d.members.filter(m=>m?.available===true).map(m=>m.nickname)):[];
+      if(!found.length)throw Error('unavailable');
+      return {source:action==='ranking'?'ranking':path,found};
+    };
+    try{
+      let result;
+      try{result=await check('profileCandidates',first,6500);}
+      catch(_){
+        if(gen!==rosterGeneration)return;
+        rosterState((names.length?'최근 명단 표시 중 · ':'')+'예비 연결 확인 중…');
+        try{result=await check('profileCandidates',otherPath(first),11000);}
+        catch(_){result=await check('ranking','relay',10000);}
+      }
+      if(gen!==rosterGeneration)return;
+      listSource=result.source;names=result.found;
+      if(listSource!=='ranking')routePreference=listSource;
+      rosterState(listSource==='ranking'?'공개 랭킹 예비 명단 '+names.length+'명 · 발급 시 재확인':routeName(listSource)+' 정상 · 추천 가능 '+names.length+'명',listSource==='ranking'?'warn':'ok');
+      drawNames();
+    }catch(_){
+      if(gen===rosterGeneration&&!useCachedRoster()){
+        names=[];listSource='unavailable';closeNames();
+        rosterState('명단 연결 실패 · 닉네임 직접 입력 가능','warn');
+      }
+    }finally{if(gen===rosterGeneration)$('reloadRoster').disabled=false;}
+  }
+  $('reloadRoster').onclick=loadCandidates;
   const authRetryLimit=3;
   const issueLabel='인증코드 발급';
   function authReference(){
@@ -416,10 +578,12 @@ window.NWConfigReady.then(()=>{
     return 'invalid_response';
   }
   // Never attach a nickname, code, device key or exception to a diagnostic report.
-  function authProblem(trace,attempt,previous){
+  function authProblem(trace,attempt,previous,history=[]){
     const guide={
       offline:'인터넷 연결이 끊겼어요. 연결을 확인한 뒤 다시 시도해 주세요.',
-      network:'인증 서버에 연결하지 못했어요. 와이파이와 모바일 데이터를 바꿔 보세요. 계속되면 크롬이나 삼성 인터넷 등 일반 브라우저에서 열어 주세요.',
+      network:'두 연결 경로에서 발급 결과를 확인하지 못했어요. 같은 브라우저에서 네트워크를 바꿔 다시 시도해 주세요.',
+      upstream:'인증 서버의 응답을 받지 못했어요. 잠시 후 같은 브라우저에서 다시 시도해 주세요.',
+      rate:'요청이 많아요. 1분 뒤 다시 시도해 주세요.',
       timeout:'서버 응답이 늦어요. 같은 브라우저에서 잠시 후 다시 시도하면 유효한 기존 코드를 받을 수 있어요.',
       busy:'다른 신청을 처리하고 있어요. 잠시 후 같은 브라우저에서 다시 시도해 주세요.',
       server:'인증 신청을 처리하지 못했어요. 잠시 후 같은 브라우저에서 다시 시도해 주세요.',
@@ -427,21 +591,25 @@ window.NWConfigReady.then(()=>{
       storage:'이 브라우저에 인증 정보를 저장할 수 없어요. 일반 브라우저에서 사이트 데이터 저장을 허용한 뒤 다시 시도해 주세요.',
       config:'인증 설정을 불러오지 못했어요. 페이지를 새로고침해 주세요.'
     };
-    authProgress(guide[previous]+'\n계속되면 관리자에게 문의 번호와 오류 문구를 알려 주세요.\n문의 번호 '+trace,true);
-    $('startBtn').dataset.reload=previous==='config'?'yes':'no';
-    $('startBtn').textContent=previous==='config'?'새로고침':'다시 시도';
-    if(APP)void jsonp('profileStartReport',{trace,attempt,previous},6000).catch(()=>{});
+    const listText={cache:'저장된 랭킹',ranking:'공개 랭킹',direct:'직접',relay:'중계',pending:'확인 중',unavailable:'연결 실패'}[listSource];
+    const details=history.length?'\n'+history.map(h=>routeName(h.path)+' '+(transportLabel[h.why]||'실패')).join(' · '):'';
+    authProgress((guide[previous]||guide.invalid_response)+'\n명단 '+listText+details+'\n계속되면 이 화면을 관리자에게 알려 주세요.\n문의 번호 '+trace,true);
+    $('startBtn').dataset.reload='no';
+    $('startBtn').textContent='다시 시도';
+    const report={trace,attempt,previous,list:listSource};
+    void authRead('profileStartReport',report,7000).catch(()=>{});
   }
   $('nickname').addEventListener('input',()=>{
     if(!$('startBtn').disabled&&$('startBtn').dataset.reload!=='yes'){$('authStatus').classList.add('hidden');$('startBtn').textContent=issueLabel;}
   });
   async function start(){
     const field=$('nickname'),b=$('startBtn'),link=$('consumeLinkCodeBtn');
-    if(b.disabled||link.disabled)return;
+    if(b.disabled||link.disabled||new URLSearchParams(window.location?.search||'').get('authCheck')==='1')return;
     const nickname=field.value.trim();
     if(b.dataset.reload==='yes'){location.reload();return;}
     if(!nickname){authProgress('현재 카카오톡 닉네임을 입력해 주세요.',true);field.focus();return;}
-    const trace=authReference();
+    closeNames();
+    const trace=authReference(),history=[],firstPath=routePreference;
     let previous='',attempt=1;
     b.disabled=field.disabled=link.disabled=true;
     b.textContent='발급 확인 중…';
@@ -451,20 +619,21 @@ window.NWConfigReady.then(()=>{
         key=device();
         if(!key||localStorage.getItem('nwProfileDevice')!==key)throw Error();
       }catch(_){return authProblem(trace,attempt,'storage');}
-      if(!APP)return authProblem(trace,attempt,'config');
+
       for(attempt=1;attempt<=authRetryLimit+1;attempt++){
-        authProgress(attempt===1?'기존 신청과 발급 상태를 확인하고 있어요…':'자동 재시도 '+(attempt-1)+'/'+authRetryLimit+' · 발급 상태를 다시 확인하고 있어요…');
-        let d;
-        try{d=await jsonp('profileStart',{nickname,device:key,trace,attempt,previous});}
-        catch(_){d={transport:'network'};}
+        const path=attempt%2?firstPath:otherPath(firstPath);
+        authProgress((attempt===1?'발급 상태 확인 중':'자동 재시도 '+(attempt-1)+'/'+authRetryLimit)+' · '+routeName(path)+'…');
+        const d=await postAuth('profileStart',{nickname,device:key,trace,attempt,previous,list:listSource},path,attempt===1?12000:20000);
         previous=authFailureType(d);
         if(previous){
-          if(attempt>authRetryLimit)return authProblem(trace,attempt,previous);
+          history.push({path,why:previous});
+          if(attempt>authRetryLimit||previous==='rate')return authProblem(trace,attempt,previous,history);
           const delay=1000*Math.pow(2,attempt-1);
           authProgress('응답을 확인하지 못했어요. '+delay/1000+'초 후 자동 재시도 '+attempt+'/'+authRetryLimit);
           await new Promise(resolve=>setTimeout(resolve,delay));
           continue;
         }
+        routePreference=path;
         if(!d.ok){
           const support=['quota_exceeded','authorization_required','no_ranking','missing_member'].includes(d.reason);
           authProgress((d.error||'인증 신청을 확인할 수 없습니다.')+(support?'\n문의 번호 '+trace:''),true);
@@ -526,11 +695,11 @@ window.NWConfigReady.then(()=>{
     const button=$('checkBtn');button.disabled=true;
     authStatusJob=(async()=>{
       setAuthRestart(false);const id=localStorage.getItem('nwProfileRequestId');if(!id){if(localStorage.getItem('nwProfileToken'))return loadProfile();show('authView');return;}
-      const params={requestId:id,device:device()};let d=await jsonp('profileStatus',params);
+      const params={requestId:id,device:device()};let d=await authRead('profileStatus',params);
       if(localStorage.getItem('nwProfileRequestId')!==id)return;
       if(d?.ok&&d.status==='approved_claimed'){
         $('pendingStatus').textContent='승인된 기기 연결을 복구하고 있어요…';
-        d=await jsonp('profileApprovedRecover',params);
+        d=await authRead('profileApprovedRecover',params);
         if(localStorage.getItem('nwProfileRequestId')!==id)return;
         if(!d?.ok||d.status!=='approved'||!d.token){$('pendingStatus').textContent=d?.error||'승인은 완료됐지만 연결 복구를 마치지 못했어요. 잠시 후 다시 확인해주세요.';return;}
       }
@@ -554,7 +723,7 @@ window.NWConfigReady.then(()=>{
     await check();if(!canRestartAuth)return;
     setAuthRestart(false);localStorage.removeItem('nwProfileRequestId');localStorage.removeItem('nwProfileCode');show('authView');loadCandidates();
   }
-  async function recoverExisting(){const d=await jsonp('profileRecover',{device:device()});if(d?.ok&&d.auth&&d.token){localStorage.setItem('nwProfileToken',d.token);localStorage.removeItem('nwProfileRequestId');localStorage.removeItem('nwProfileCode');return true;}return false;}
+  async function recoverExisting(){const d=await authRead('profileRecover',{device:device()},8000);if(d?.ok&&d.auth&&d.token){localStorage.setItem('nwProfileToken',d.token);localStorage.removeItem('nwProfileRequestId');localStorage.removeItem('nwProfileCode');return true;}return false;}
   const coreCacheKey='nwMyProfileCoreV273';
   function clearCoreCache(){try{localStorage.removeItem(coreCacheKey);sessionStorage.removeItem('nwMyProfileCore');}catch(_){}}
   function saveCoreCache(profile){try{localStorage.setItem(coreCacheKey,JSON.stringify({savedAt:Date.now(),token:localStorage.getItem('nwProfileToken'),device:device(),profile}));}catch(_){}}
@@ -576,8 +745,8 @@ window.NWConfigReady.then(()=>{
       renderProfile(cached.profile,true);if(cached.profile.memberProfile)loadEditableProfile(cached.profile.memberProfile,true);
       $('saveProfileBtn').disabled=true;status.textContent='최근 정보 표시 중 · 최신 정보를 확인하고 있어요.';
     }else{status.textContent='회원정보를 불러오는 중…';}
-    const photoVersion=avatarEditVersion;let d=await jsonp('profileCore',{token,device:device()},45000);
-    if(!d?.ok && d?.auth!==false){status.textContent='회원 서버의 응답이 늦어 다시 확인 중입니다…';d=await jsonp('profileCore',{token,device:device()},45000);}
+    const photoVersion=avatarEditVersion;let d=await authRead('profileCore',{token,device:device()},45000);
+    if(!d?.ok && d?.auth!==false){status.textContent='회원 서버의 응답이 늦어 다시 확인 중입니다…';d=await authRead('profileCore',{token,device:device()},45000);}
     if(localStorage.getItem('nwProfileToken')!==token)return;
     if(!d?.ok||!d.auth){
       // 통신 실패는 인증 해제로 처리하지 않는다.
@@ -1043,7 +1212,7 @@ window.NWConfigReady.then(()=>{
     })();
     return flight.promise;
   }
-  async function loadProfileExtras(){const t=localStorage.getItem('nwProfileToken');if(!t)return;const memberId=ownProfile?.memberId,d=await jsonp('profileExtras',{token:t,device:device()});if(!d?.ok||localStorage.getItem('nwProfileToken')!==t||ownProfile?.memberId!==memberId)return;if(d.workoutCount!=null){$('workout').textContent=fmt(d.workoutCount)+'회';$('goalWorkout').textContent=d.workoutCount+'/10회';$('goalWorkoutBar').style.width=Math.min(100,d.workoutCount/10*100)+'%';}renderHistory(d.rankHistory||[]);renderRecent({...activityBaseProfile,recentAttendance:d.recentAttendance||[],recentWorkout:d.recentWorkout||[],rankHistory:d.rankHistory||[]});try{const c=JSON.parse(localStorage.getItem(coreCacheKey)||'null');if(c&&c.token===t){Object.assign(c.profile,{workoutCount:d.workoutCount,rankHistory:d.rankHistory,recentAttendance:d.recentAttendance,recentWorkout:d.recentWorkout});saveCoreCache(c.profile);}}catch(_){} }
+  async function loadProfileExtras(){const t=localStorage.getItem('nwProfileToken');if(!t)return;const memberId=ownProfile?.memberId,d=await authRead('profileExtras',{token:t,device:device()});if(!d?.ok||localStorage.getItem('nwProfileToken')!==t||ownProfile?.memberId!==memberId)return;if(d.workoutCount!=null){$('workout').textContent=fmt(d.workoutCount)+'회';$('goalWorkout').textContent=d.workoutCount+'/10회';$('goalWorkoutBar').style.width=Math.min(100,d.workoutCount/10*100)+'%';}renderHistory(d.rankHistory||[]);renderRecent({...activityBaseProfile,recentAttendance:d.recentAttendance||[],recentWorkout:d.recentWorkout||[],rankHistory:d.rankHistory||[]});try{const c=JSON.parse(localStorage.getItem(coreCacheKey)||'null');if(c&&c.token===t){Object.assign(c.profile,{workoutCount:d.workoutCount,rankHistory:d.rankHistory,recentAttendance:d.recentAttendance,recentWorkout:d.recentWorkout});saveCoreCache(c.profile);}}catch(_){} }
 
   // v2.74: bounded persistent own-photo cache and idempotent upload acknowledgement.
   const avatarReplies=new Map(),avatarImages=new Map();let avatarGeneration=0,avatarBusy=false,avatarEditVersion=0,ownProfile=null,avatarRetry=null;
@@ -1178,6 +1347,37 @@ window.NWConfigReady.then(()=>{
     $('socialLinkBtn').href=login.href;
     const resume=document.createElement('a');resume.dataset.nwFeature='login';resume.className='btn';resume.href=login.href;resume.target='_top';resume.textContent='로그인 화면으로 돌아가기';resume.style.cssText='display:inline-block;text-decoration:none;margin:10px 0';
     $('profileLoadStatus').insertAdjacentElement('beforebegin',resume);
+  }
+  // Explicit read-only diagnostic view. No login recovery, device keys or issuance.
+  if(new URLSearchParams(location.search).get('authCheck')==='1'){
+    $('profileLoadStatus').textContent='연결 점검 전용 · 인증코드는 발급되지 않습니다.';
+    show('authView');$('linkEntrySection').classList.add('hidden');
+    $('startBtn').disabled=true;$('startBtn').textContent='연결 점검 중';
+    $('nickname').placeholder='추천 목록을 확인할 닉네임';
+    const runCheck=async()=>{
+      $('reloadRoster').disabled=true;
+      const gen=++rosterGeneration;
+      const checks=[['direct','profileCandidates','인증 서버 직접 연결'],['relay','profileCandidates','인증 서버 중계 연결'],['relay','ranking','공개 랭킹 예비 명단']];
+      const messages=checks.map(c=>c[2]+' 확인 중…');
+      const draw=()=>authProgress(messages.join('\n'),false);
+      draw();let best=99;
+      names=[];closeNames();rosterState('연결 확인 중…');
+      await Promise.all(checks.map(async([via,action,label],i)=>{
+        const d=await postAuth(action,{},via,20000);
+        const found=d.ok&&Array.isArray(d.members)?uniqueNames(d.members.filter(m=>m?.available).map(m=>m.nickname)):[];
+        if(gen!==rosterGeneration)return;
+        messages[i]=label+' · '+(found.length?'정상 ('+found.length+'명)':transportLabel[d.transport]||'명단 확인 실패');
+        draw();
+        if(found.length&&i<best){best=i;names=found;drawNames();}
+      }));
+      if(gen!==rosterGeneration)return;
+      if(!names.length&&!useCachedRoster())rosterState('추천 명단을 확인하지 못했어요.','warn');
+      else if(best<99)rosterState('추천 목록을 시험할 수 있어요.',best===2?'warn':'ok');
+      $('reloadRoster').disabled=false;
+      $('startBtn').textContent='점검 완료 · 발급 비활성';
+    };
+    $('reloadRoster').onclick=runCheck;
+    void runCheck();return;
   }
   loadProfile().catch(()=>{
     try{

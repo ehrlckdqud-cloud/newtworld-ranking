@@ -2,47 +2,88 @@ const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('nod
 const html=fs.readFileSync('profile.html','utf8');
 for(const match of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))new vm.Script(match[1]);
 const cut=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
-const src=cut('function jsonp(action','let gemHistoryRequest')+cut('function show(id)',"$('closeBtn').onclick")+cut('const authRetryLimit','async function copyAuthPhrase');
+const src=cut('function jsonp(action','let gemHistoryRequest')+cut('function show(id)',"$('closeBtn').onclick")+cut('const relayURL','async function copyAuthPhrase');
 const ok={ok:true,requestId:'PR-ABCD234567',code:'NW-ABC234',reused:true};
 async function run(answers,mode=''){
  const calls=[],reports=[],progress=[],values=new Map(),nodes={};
  function $(id){
    assert(html.includes('id="'+id+'"'),id);
    const hidden=new Set();
-   return nodes[id]??={dataset:{},value:id==='nickname'?'sample-user':'',addEventListener(){},
+   return nodes[id]??={dataset:{},value:id==='nickname'?'sample-user':'',children:[],events:{},addEventListener(k,f){(this.events[k]??=[]).push(f)},setAttribute(){},removeAttribute(){},appendChild(x){this.children.push(x)},replaceChildren(){this.children=[]},focus(){document.activeElement=this},dispatchEvent(e){this.events[e.type].forEach(f=>f(e))},
      classList:{toggle:(k,on)=>on?hidden.add(k):hidden.delete(k),add:k=>hidden.add(k),remove:k=>hidden.delete(k),contains:k=>hidden.has(k)},
      set textContent(v){this.text=v;if(id==='authStatus')progress.push(v)},get textContent(){return this.text}};
  }
- const win={},document={createElement:()=>({remove(){}}),body:{appendChild(el){
-   const q=Object.fromEntries(new URL(el.src).searchParams);
-   if(q.action==='profileStartReport'){reports.push(q);return win[q.callback]({ok:true});}
+ const win={addEventListener(){}},document={createElement:()=>({setAttribute(){},scrollIntoView(){}})};
+ const routes=[];
+ async function fetch(url,opts){
+   assert.equal(opts.method,'POST');assert.equal(opts.credentials,'omit');
+   assert(!url.includes('?'));
+   const q=JSON.parse(typeof opts.body==='string'?opts.body:opts.body.get('payload'));
+   assert.equal(q.route,url.endsWith('/v1')?'relay':'direct');
+   if(q.action==='profileStartReport'){reports.push(q);return Response.json({ok:true});}
+   if(q.action==='profileCandidates'||q.action==='ranking'){
+     routes.push(q.action+'-'+q.route);
+     if(mode==='none'||(mode==='rank'&&q.action!=='ranking')||(mode==='relay'&&q.route==='direct'))throw Error();
+     return Response.json({ok:true,members:['J','IH','쏨','TEST','test','Mixed & (A)','<a>'].map(nickname=>({nickname,available:true}))});
+   }
+   if(q.action==='profileStatus')return q.route==='direct'?Response.json({ok:false,transport:'network'}):Response.json({ok:true,status:'awaiting_admin'});
    assert.equal(q.action,'profileStart');calls.push(q);
    const next=answers.shift();
-   if(next==='lost')el.onerror();else if(next!=='delay')win[q.callback](next);
- }}};
- const c={APP:mode==='config'?'':'https://api.example',window:win,document,$,URLSearchParams,crypto:require('node:crypto').webcrypto,
+   if(next==='lost')throw Error();
+   if(next==='delay')return new Promise((res,rej)=>opts.signal.addEventListener('abort',()=>rej(Error())));
+   return Response.json(next);
+ }
+ const c={fetch,AbortController,Event,APP:mode==='config'?'':'https://api.example',window:win,document,$,URLSearchParams,crypto:require('node:crypto').webcrypto,
    setTimeout:(f,t)=>setTimeout(f,0),clearTimeout,navigator:{onLine:mode!=='offline'},loadProfile(){c.loaded=true;},
    localStorage:{getItem:k=>values.get(k),setItem:(k,v)=>{if(mode==='storage')throw Error();values.set(k,v)},removeItem:k=>values.delete(k)}};
  vm.runInNewContext(src,c);
+ if(['none','rank','relay','roster'].includes(mode)){
+  document.activeElement=$('nickname');
+  if(mode==='none')values.set('nwPublicRoster2',JSON.stringify({at:Date.now(),names:['J','IH']}));
+  await c.loadCandidates();
+  return {c,$,calls,progress,values,routes};
+ }
  if(mode==='storage'||mode==='config')await c.start();else await Promise.all([c.start(),c.start()]);
  assert.equal($('startBtn').disabled,false);
  assert.equal($('nickname').disabled,false);
  return {calls,reports,progress,values,c,$};
 }
 (async()=>{
+ const fallback=await run([ok],'config');
+ assert.deepEqual(fallback.calls.map(q=>q.route),['relay']);
+ for(const mode of ['none','rank','relay','roster']){
+  const {c,$,routes,values,calls}=await run([ok],mode);
+  const f=$('nickname'),list=$('memberList');
+  const type=s=>{f.value=s;f.dispatchEvent(new Event('input'));return list.children.map(r=>r.textContent)};
+  assert.deepEqual(type('iH'),['IH']);list.children[0].onclick();assert.equal(f.value,'IH');
+  assert.deepEqual(type('test'),[]);
+  if(mode==='none'){
+   assert.match($('rosterState').textContent,/최근/);
+   values.set('nwPublicRoster2',JSON.stringify({at:1,names:['IH']}));
+   await c.loadCandidates();assert.deepEqual(type('IH'),[]);
+   assert.match($('rosterState').textContent,/직접 입력/);
+  }else{
+   assert.deepEqual(type('쏨'),['쏨']);assert.deepEqual(type('&'),['Mixed & (A)']);assert.deepEqual(type('<a>'),['<a>']);
+  }
+  if(mode==='rank')assert.equal(routes.at(-1),'ranking-relay');
+  if(mode==='relay')assert.match($('rosterState').textContent,/중계 연결 정상/);
+  f.value='직접 입력';await c.start();assert.equal(calls[0].nickname,'직접 입력');
+  assert.equal(calls[0].route,mode==='relay'?'relay':'direct');
+ }
+ const st=await run([ok],'roster');assert.equal((await st.c.authRead('profileStatus',{})).status,'awaiting_admin');
  const lost=await run(['lost','delay',{ok:false,retryable:true,reason:'busy'},ok]);
  assert.deepEqual(lost.calls.map(q=>q.previous),['','network','timeout','busy']);
- assert.equal(new Set(lost.calls.map(q=>q.device)).size,1);
+ assert.deepEqual(lost.calls.map(q=>q.route),['direct','relay','direct','relay']);assert.equal(new Set(lost.calls.map(q=>q.device)).size,1);
  assert.equal(new Set(lost.calls.map(q=>q.trace)).size,1);
  assert.equal(lost.values.get('nwProfileCode'),ok.code);
  assert(lost.progress.some(s=>s.includes('자동 재시도 3/3')));
  assert(lost.$('pendingStatus').textContent.includes('이미 발급'));
- for(const mode of ['network','offline','storage','config','bad']){
+ for(const mode of ['network','offline','storage','bad']){
    const a=await run([...Array(4).fill(mode==='bad'?{ok:true}:'lost'),ok],mode);
-   assert.equal(a.calls.length,['storage','config'].includes(mode)?0:4);
-   assert.equal(a.$('startBtn').textContent,mode==='config'?'새로고침':'다시 시도');
+   assert.equal(a.calls.length,mode==='storage'?0:4);
+   assert.equal(a.$('startBtn').textContent,'다시 시도');
    assert(a.progress.at(-1).includes('문의 번호'));
-   assert.equal(a.reports.length,mode==='config'?0:1);
+   assert.equal(a.reports.length,1);
    for(const report of a.reports)assert(!/sample-user|device|nickname|token|code/i.test(JSON.stringify(report)));
    if(mode==='network'){await a.c.start();assert.equal(a.calls.length,5);assert.equal(a.values.get('nwProfileCode'),ok.code);}
  }
