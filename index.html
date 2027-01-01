@@ -2497,6 +2497,13 @@ async function loadSheet(raw,save=true){
     const parsed=sheetRowsToData(gvizResponseToRows(resp));
     if(!parsed.length)throw new Error('회원 행을 찾지 못했습니다.');
     DATA=parsed;
+    // Suggestions only. Never use a browser snapshot for identification or approval.
+    if(raw===DEFAULT_SHEET_URL){
+      try{
+        const names=parsed.filter(r=>r.memberId&&r.status==='재실').map(r=>r.name);
+        if(names.length)localStorage.setItem('nwPublicRoster2',JSON.stringify({at:Date.now(),names}));
+      }catch(_){}
+    }
     if(save){localStorage.setItem('newtworldSheetUrl',raw);}
     renderAll();
     window.NWRefreshRankingMeta?.();
