@@ -2,6 +2,8 @@
 <html lang="ko">
 <head><script>if(/KAKAOTALK/i.test(navigator.userAgent)){document.documentElement.hidden=true;location.replace('./browser-required.html');}</script>
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<script src="assets/auth-direct.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a151d">
 <title>뉴트월드 내 페이지</title>
@@ -238,6 +240,7 @@ button.gem-line{width:100%;color:var(--text);font-family:inherit;text-align:left
   <div id="profileLoadStatus" class="hint" role="status" style="margin:8px 0">회원정보를 불러오는 중…</div>
   <section id="authView" class="card auth hidden">
     <h2>내 페이지 인증</h2>
+    <a class="btn" id="jumpToCode" style="display:inline-block;text-decoration:none;font-size:14px" href="#linkEntrySection">관리자에게 받은 연결 코드 입력</a>
     <p data-nw-feature="login" style="margin:8px 0 14px"><a class="btn" href="login.html?returnTo=profile.html" target="_top" style="display:inline-block;text-decoration:none;font-size:13px">연결한 계정으로 로그인</a></p>
     <p>본인의 <b>현재 카카오톡 닉네임</b>을 입력하세요. 인증코드는 오픈채팅방에서 직접 말해야 하며, 코드가 확인되어도 <b>관리자 승인 전에는 연결되지 않습니다.</b></p>
     <div class="field nw-pick">
@@ -263,9 +266,10 @@ button.gem-line{width:100%;color:var(--text);font-family:inherit;text-align:left
 
 
   <section id="linkEntrySection" class="card auth hidden">
-    <h2>이미 인증한 회원인가요?</h2>
-    <p>기존에 인증된 내페이지에서 <b>다른 기기·브라우저 연결</b> 코드를 발급받아 입력하면 관리자 재승인 없이 연결됩니다.</p>
-    <div class="field"><label for="enterConnectionCode">일회용 연결 코드</label><input id="enterConnectionCode" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="NL-XXXX-XXXX-XXXX-XXXX-XXXX"></div>
+    <h2>일회용 연결 코드</h2>
+    <p>관리자에게 1대1로 받은 <b>NA 코드</b>를 입력하세요. 10분 이내에 한 번만 사용할 수 있어요. <b>채팅방에 올리지 마세요.</b></p>
+    <p>기존 회원은 인증된 내 페이지에서 발급한 <b>NL 코드</b>도 사용할 수 있어요.</p>
+    <div class="field"><label for="enterConnectionCode">일회용 연결 코드</label><input id="enterConnectionCode" maxlength="64" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="NA 또는 NL로 시작하는 코드"></div>
     <button class="btn primary" type="button" id="consumeLinkCodeBtn">이 브라우저 연결</button>
     <div id="linkEntryStatus" class="hint" role="status" style="margin-top:10px"></div>
   </section>
@@ -416,29 +420,14 @@ window.NWConfigReady.then(()=>{
   function openMemberHub(){location.href='members.html?v=2.18&_='+Date.now();}
   $('memberHubBtn').onclick=openMemberHub;
   $('memberHubBtn2').onclick=openMemberHub;
-  const relayURL='https://newtworld-auth.ehrlckdqud.chatgpt.site/v1';
   const rosterKey='nwPublicRoster2';
   let routePreference='direct',listSource='pending',rosterGeneration=0,names=[],activeName=-1,composing=false;
-  const otherPath=via=>via==='relay'?'direct':'relay';
-  const routeName=via=>via==='relay'?'중계 연결':'직접 연결';
+  const otherPath=via=>via==='form'?'direct':'form';
+  const routeName=via=>via==='form'?'Google 예비 연결':'Google 직접 연결';
   const transportLabel={offline:'오프라인',network:'연결 실패',timeout:'시간 초과',invalid_response:'응답 오류',upstream:'서버 응답 오류',rate:'요청 한도',config:'설정 없음',server:'서버 처리 오류',busy:'처리 중',storage:'저장 실패'};
   async function postAuth(action,params,via,ms=19000){
-    if(via==='direct'&&!APP)return {ok:false,transport:'config'};
-    const abort=new AbortController();
-    const timer=setTimeout(()=>abort.abort(),ms);
-    try{
-      const payload=JSON.stringify({...params,action,nwAuth:2,route:via});
-      const resp=await fetch(via==='relay'?relayURL:APP,{
-        method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:abort.signal,
-        body:via==='relay'?payload:new URLSearchParams({payload})
-      });
-      let result;
-      try{result=await resp.json();}catch(e){return {ok:false,transport:abort.signal.aborted?'timeout':'invalid_response'};}
-      if(!resp.ok||result?.transport)return {ok:false,transport:Object.hasOwn(transportLabel,result?.transport)?result.transport:'upstream'};
-      if(typeof result?.ok!=='boolean')return {ok:false,transport:'invalid_response'};
-      return result;
-    }catch(_){return {ok:false,transport:abort.signal.aborted?'timeout':navigator.onLine===false?'offline':'network'};}
-    finally{clearTimeout(timer);}
+    if(!window.NWAuthDirect)return {ok:false,transport:'config'};
+    return window.NWAuthDirect.post(APP,action,params,via,ms);
   }
   async function authRead(action,params,ms=19000){
     const first=routePreference;
@@ -583,7 +572,7 @@ window.NWConfigReady.then(()=>{
           return r;
         }).catch(()=>null);
         try{result=await check('profileCandidates',otherPath(first),11000);}
-        catch(_){result=await backup||await check('ranking','relay',10000);}
+        catch(e){result=await backup;if(!result)throw e;}
       }
       if(gen!==rosterGeneration)return;
       listSource=result.source;names=result.found;
@@ -632,9 +621,9 @@ window.NWConfigReady.then(()=>{
       storage:'이 브라우저에 인증 정보를 저장할 수 없어요. 일반 브라우저에서 사이트 데이터 저장을 허용한 뒤 다시 시도해 주세요.',
       config:'인증 설정을 불러오지 못했어요. 페이지를 새로고침해 주세요.'
     };
-    const listText={cache:'저장된 랭킹',ranking:'공개 랭킹',direct:'직접',relay:'중계',pending:'확인 중',unavailable:'연결 실패'}[listSource];
+    const listText={cache:'저장된 랭킹',ranking:'공개 랭킹',direct:'직접',form:'구글 양식',pending:'확인 중',unavailable:'연결 실패'}[listSource];
     const details=history.length?'\n'+history.map(h=>routeName(h.path)+' '+(transportLabel[h.why]||'실패')).join(' · '):'';
-    authProgress((guide[previous]||guide.invalid_response)+'\n명단 '+listText+details+'\n계속되면 이 화면을 관리자에게 알려 주세요.\n문의 번호 '+trace,true);
+    authProgress((guide[previous]||guide.invalid_response)+'\n명단 '+listText+details+'\n계속되면 관리자에게 문의 번호를 알려 주고 일회용 연결 코드를 요청하세요.\n문의 번호 '+trace,true);
     $('startBtn').dataset.reload='no';
     $('startBtn').textContent='다시 시도';
     const report={trace,attempt,previous,list:listSource};
@@ -1373,11 +1362,65 @@ window.NWConfigReady.then(()=>{
     }finally{linkingBusy=false;$('createLinkCodeBtn').disabled=false;}
   }
   async function copyConnectionCode(){if(!activeLinkCode)return;try{await navigator.clipboard.writeText(activeLinkCode);$('connectionCodeStatus').textContent='연결 코드를 복사했어요.';}catch(_){const range=document.createRange();range.selectNodeContents($('connectionCodeText'));const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);$('connectionCodeStatus').textContent='코드를 선택했어요. 복사해서 새 브라우저에 입력해주세요.';}}
+  let manualAttempt=null,waitingOnline=false;
+  const codeInput=$('enterConnectionCode'),linkStatus=$('linkEntryStatus');
+  $('jumpToCode').onclick=()=>{codeInput.focus();};
+  codeInput.addEventListener('input',()=>{manualAttempt=null;waitingOnline=false;linkStatus.textContent='';});
+  window.addEventListener('online',()=>{
+    if(waitingOnline&&!$('linkEntrySection').classList.contains('hidden')&&codeInput.value.trim()){
+      waitingOnline=false;void consumeConnectionCode();
+    }
+  });
+  window.addEventListener('pagehide',()=>{manualAttempt=null;waitingOnline=false;codeInput.value='';});
   async function consumeConnectionCode(){
-    const code=$('enterConnectionCode').value.trim();if(!code)return;const b=$('consumeLinkCodeBtn');if(b.disabled)return;b.disabled=true;$('linkEntryStatus').textContent='회원 연결 중…';
-    try{const d=await jsonp('profileLinkConsume',{code,device:device(),label:connectionLabel()});if(!d?.ok||!d.token){$('linkEntryStatus').textContent=d?.error||'연결하지 못했어요. 같은 브라우저에서 새로고침하면 연결이 복구될 수도 있어요.';return;}
-      clearConnectionCredentials();localStorage.setItem('nwProfileToken',d.token);$('enterConnectionCode').value='';$('linkEntryStatus').textContent='연결됐어요.';await loadProfile();
-    }finally{b.disabled=false;}
+    const code=codeInput.value.toUpperCase().replace(/[\s-]/g,''),b=$('consumeLinkCodeBtn');
+    if(b.disabled||new URLSearchParams(location.search).get('authCheck')==='1')return;
+    if(!/^(NA[A-F0-9]{32}|NL[A-F0-9]{20})$/.test(code)){linkStatus.textContent='NA 또는 NL로 시작하는 연결 코드를 빠짐없이 입력해 주세요.';return;}
+    if(authStatusJob){linkStatus.textContent='인증 상태 확인 후 다시 시도해 주세요.';return;}
+    const manual=code.startsWith('NA');
+    if(manual&&navigator.onLine===false){
+      waitingOnline=true;linkStatus.textContent='오프라인입니다. 이 화면을 열어 두면 인터넷 연결이 돌아올 때 한 번 더 시도할게요.';return;
+    }
+    const controls=[b,codeInput,$('startBtn'),$('checkBtn'),$('resetBtn')],previous=controls.map(x=>x.disabled);
+    controls.forEach(x=>x.disabled=true);waitingOnline=false;
+    linkStatus.textContent='회원 연결 중…';
+    let saved=false;
+    try{
+      const key=device();
+      if(localStorage.getItem('nwProfileDevice')!==key||localStorage.getItem('nwProfileToken')){linkStatus.textContent='브라우저의 인증 상태가 달라졌어요. 새로고침해 주세요.';return;}
+      let token;
+      if(manual){
+        const api=window.NWAuthDirect;
+        if(!api||!APP){linkStatus.textContent='연결 설정을 불러오지 못했어요. 새로고침해 주세요.';return;}
+        // Only the session digest crosses the network. Reuse it after a lost reply.
+        if(!manualAttempt||manualAttempt.code!==code||manualAttempt.key!==key)
+          manualAttempt={key,code,token:'NP-'+api.random(32)};
+        const attempt=manualAttempt;
+        const params={code,device:key,sessionHash:await api.digest('NWTOK|'+attempt.token)};
+        for(const path of [routePreference,otherPath(routePreference)]){
+          const d=await postAuth('manualConsume',params,path,16000);
+          if(d.transport||d.retryable){linkStatus.textContent='응답이 늦어 Google에 연결 상태를 다시 확인하고 있어요…';continue;}
+          if(!d.ok||!d.auth||!d.connected){linkStatus.textContent=d.error||'코드와 기기 상태를 다시 확인해 주세요.';return;}
+          routePreference=path;token=attempt.token;break;
+        }
+        if(!token){
+          waitingOnline=navigator.onLine===false;
+          linkStatus.textContent=waitingOnline?'인터넷 연결이 복구되면 다시 시도할게요.':'Google 인증 서버의 응답을 받지 못했어요. Wi-Fi와 모바일 데이터를 바꾼 뒤 같은 화면에서 다시 눌러 주세요. 계속되면 같은 브라우저에서 새로고침해 연결 상태를 확인하세요.';
+          return;
+        }
+      }else{
+        const d=await jsonp('profileLinkConsume',{code,device:key,label:connectionLabel()});
+        if(!d?.ok||!d.token){linkStatus.textContent=d?.error||'연결하지 못했어요. 같은 브라우저에서 새로고침하면 연결이 복구될 수도 있어요.';return;}
+        token=d.token;
+      }
+      if(localStorage.getItem('nwProfileDevice')!==key||localStorage.getItem('nwProfileToken')){linkStatus.textContent='인증 상태가 바뀌었습니다. 새로고침해 주세요.';return;}
+      localStorage.setItem('nwProfileToken',token);
+      if(localStorage.getItem('nwProfileToken')!==token)throw Error();
+      saved=true;manualAttempt=null;codeInput.value='';
+      clearCoreCache();localStorage.removeItem('nwProfileRequestId');localStorage.removeItem('nwProfileCode');
+      linkStatus.textContent='연결됐어요.';['authView','linkEntrySection','pendingView'].forEach(id=>$(id).classList.add('hidden'));await loadProfile();
+    }catch(_){linkStatus.textContent=saved?'연결됐어요. 새로고침해 내 페이지를 확인하세요.':'사이트 데이터 저장을 허용하고 같은 브라우저에서 새로고침해 주세요.';if(saved)$('profileLoadStatus').textContent=linkStatus.textContent;}
+    finally{controls.forEach((x,i)=>x.disabled=previous[i]);}
   }
   $('createLinkCodeBtn').onclick=createConnectionCode;$('copyLinkCodeBtn').onclick=copyConnectionCode;$('refreshConnectionsBtn').onclick=refreshConnections;$('consumeLinkCodeBtn').onclick=consumeConnectionCode;
   $('enterConnectionCode').addEventListener('keydown',e=>{if(e.key==='Enter')consumeConnectionCode();});
@@ -1392,13 +1435,13 @@ window.NWConfigReady.then(()=>{
   // Explicit read-only diagnostic view. No login recovery, device keys or issuance.
   if(new URLSearchParams(location.search).get('authCheck')==='1'){
     $('profileLoadStatus').textContent='연결 점검 전용 · 인증코드는 발급되지 않습니다.';
-    show('authView');$('linkEntrySection').classList.add('hidden');
+    show('authView');$('jumpToCode').style.display='none';$('linkEntrySection').classList.add('hidden');
     $('startBtn').disabled=true;$('startBtn').textContent='연결 점검 중';
     $('nickname').placeholder='추천 목록을 확인할 닉네임';
     const runCheck=async()=>{
       $('reloadRoster').disabled=true;
       const gen=++rosterGeneration;
-      const checks=[['direct','profileCandidates','인증 서버 직접 연결'],['relay','profileCandidates','인증 서버 중계 연결'],['sheet','ranking','공개 랭킹 직접 연결'],['relay','ranking','공개 랭킹 중계 연결']];
+      const checks=[['direct','profileCandidates','인증 서버 직접 연결'],['form','profileCandidates','인증 서버 예비 연결'],['sheet','ranking','공개 랭킹 직접 연결']];
       const messages=checks.map(c=>c[2]+' 확인 중…');
       const draw=()=>authProgress(messages.join('\n'),false);
       draw();let best=99;
@@ -1419,6 +1462,13 @@ window.NWConfigReady.then(()=>{
     };
     $('reloadRoster').onclick=runCheck;
     void runCheck();return;
+  }
+  if(new URLSearchParams(location.search).get('connect')==='1'&&(()=>{try{return !localStorage.getItem('nwProfileToken');}catch(_){return true;}})()){
+    $('profileLoadStatus').textContent='';
+    $('linkEntrySection').classList.remove('hidden');
+    const back=document.createElement('a');back.href='profile.html';back.textContent='일반 인증 또는 기존 연결 복구';back.style.color='var(--green)';
+    $('linkEntrySection').append(back);
+    return;
   }
   loadProfile().catch(()=>{
     try{

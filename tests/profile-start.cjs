@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('nod
 const html=fs.readFileSync('profile.html','utf8');
 for(const match of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))new vm.Script(match[1]);
 const cut=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
-const src=cut('function jsonp(action','let gemHistoryRequest')+cut('function show(id)',"$('closeBtn').onclick")+cut('const relayURL','async function copyAuthPhrase');
+const src=cut('function jsonp(action','let gemHistoryRequest')+cut('function show(id)',"$('closeBtn').onclick")+cut('const rosterKey','async function copyAuthPhrase');
 const ok={ok:true,requestId:'PR-ABCD234567',code:'NW-ABC234',reused:true};
 async function run(answers,mode=''){
  const calls=[],reports=[],progress=[],values=new Map(),nodes={};
@@ -23,13 +23,13 @@ async function run(answers,mode=''){
  }};
  async function fetch(url,opts){
    assert.equal(opts.method,'POST');assert.equal(opts.credentials,'omit');
-   assert(!url.includes('?'));
+   assert(!url.includes('?'));assert(!html.includes('chatgpt.site'));
    const q=JSON.parse(typeof opts.body==='string'?opts.body:opts.body.get('payload'));
-   assert.equal(q.route,url.endsWith('/v1')?'relay':'direct');
+   assert(['direct','form'].includes(q.route));
    if(q.action==='profileStartReport'){reports.push(q);return Response.json({ok:true});}
    if(q.action==='profileCandidates'||q.action==='ranking'){
      routes.push(q.action+'-'+q.route);
-     if(mode==='sheet'||mode==='none'||(mode==='rank'&&q.action!=='ranking')||(mode==='relay'&&q.route==='direct'))throw Error();
+     if(mode==='sheet'||mode==='none'||(mode==='form'&&q.route==='direct'))throw Error();
      return Response.json({ok:true,members:['J','IH','쏨','TEST','test','Mixed & (A)','<a>'].map(nickname=>({nickname,available:true}))});
    }
    if(q.action==='profileStatus')return q.route==='direct'?Response.json({ok:false,transport:'network'}):Response.json({ok:true,status:'awaiting_admin'});
@@ -39,11 +39,18 @@ async function run(answers,mode=''){
    if(next==='delay')return new Promise((res,rej)=>opts.signal.addEventListener('abort',()=>rej(Error())));
    return Response.json(next);
  }
- const c={fetch,AbortController,Event,APP:mode==='config'?'':'https://api.example',window:win,document,$,URLSearchParams,crypto:require('node:crypto').webcrypto,
+ const c={fetch,AbortController,Event,APP:mode==='config'?'':'https://script.google.com/macros/s/example/exec',window:win,document,$,URLSearchParams,crypto:require('node:crypto').webcrypto,
    setTimeout:(f,t)=>setTimeout(f,0),clearTimeout,navigator:{onLine:mode!=='offline'},loadProfile(){c.loaded=true;},
    localStorage:{getItem:k=>values.get(k),setItem:(k,v)=>{if(mode==='storage')throw Error();values.set(k,v)},removeItem:k=>values.delete(k)}};
  vm.runInNewContext(src,c);
- if(['none','rank','relay','roster','sheet'].includes(mode)){
+ win.NWAuthDirect={async post(url,action,params,route,ms){
+  if(!url)return {ok:false,transport:'config'};
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),0);
+  try{return await (await fetch(url,{method:'POST',credentials:'omit',body:JSON.stringify({...params,action,route}),signal:controller.signal})).json();}
+  catch(_){return {ok:false,transport:controller.signal.aborted?'timeout':'network'};}
+  finally{clearTimeout(timer);}
+ }};
+ if(['none','form','roster','sheet'].includes(mode)){
   document.activeElement=$('nickname');
   if(mode==='none')values.set('nwPublicRoster2',JSON.stringify({at:Date.now(),names:['J','IH']}));
   await c.loadCandidates();
@@ -56,8 +63,8 @@ async function run(answers,mode=''){
 }
 (async()=>{
  const fallback=await run([ok],'config');
- assert.deepEqual(fallback.calls.map(q=>q.route),['relay']);
- for(const mode of ['none','rank','relay','roster','sheet']){
+ assert.equal(fallback.calls.length,0);assert.match(fallback.progress.at(-1),/설정/);
+ for(const mode of ['none','form','roster','sheet']){
   const {c,$,routes,values,calls}=await run([ok],mode);
   const f=$('nickname'),list=$('memberList');
   const type=s=>{f.value=s;f.dispatchEvent(new Event('input'));return list.children.map(r=>r.textContent)};
@@ -71,16 +78,16 @@ async function run(answers,mode=''){
   }else{
    assert.deepEqual(type('쏨'),['쏨']);assert.deepEqual(type('&'),['Mixed & (A)']);assert.deepEqual(type('<a>'),['<a>']);
   }
-  if(mode==='sheet'){assert(routes.includes('sheet')&&!routes.includes('ranking-relay'));assert.deepEqual(type('퇴장자'),[]);assert.match($('rosterState').textContent,/공개 랭킹/);}
-  if(mode==='rank')assert.equal(routes.at(-1),'ranking-relay');
-  if(mode==='relay')assert.match($('rosterState').textContent,/중계 연결 정상/);
+  if(mode==='sheet'){assert(routes.includes('sheet')&&!routes.includes('ranking-form'));assert.deepEqual(type('퇴장자'),[]);assert.match($('rosterState').textContent,/공개 랭킹/);}
+
+  if(mode==='form')assert.match($('rosterState').textContent,/예비 연결 정상/);
   f.value='직접 입력';await c.start();assert.equal(calls[0].nickname,'직접 입력');
-  assert.equal(calls[0].route,mode==='relay'?'relay':'direct');
+  assert.equal(calls[0].route,mode==='form'?'form':'direct');
  }
  const st=await run([ok],'roster');assert.equal((await st.c.authRead('profileStatus',{})).status,'awaiting_admin');
  const lost=await run(['lost','delay',{ok:false,retryable:true,reason:'busy'},ok]);
  assert.deepEqual(lost.calls.map(q=>q.previous),['','network','timeout','busy']);
- assert.deepEqual(lost.calls.map(q=>q.route),['direct','relay','direct','relay']);assert.equal(new Set(lost.calls.map(q=>q.device)).size,1);
+ assert.deepEqual(lost.calls.map(q=>q.route),['direct','form','direct','form']);assert.equal(new Set(lost.calls.map(q=>q.device)).size,1);
  assert.equal(new Set(lost.calls.map(q=>q.trace)).size,1);
  assert.equal(lost.values.get('nwProfileCode'),ok.code);
  assert(lost.progress.some(s=>s.includes('자동 재시도 3/3')));
